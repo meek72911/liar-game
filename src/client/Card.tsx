@@ -75,7 +75,7 @@ export function CardBack() {
     <div className="cback" aria-hidden>
       <svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" focusable="false">
         <defs>
-          <linearGradient id="bk-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#14583f" /><stop offset="1" stopColor="#082b20" /></linearGradient>
+          <linearGradient id="bk-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--bk1, #14583f)' }} /><stop offset="1" style={{ stopColor: 'var(--bk2, #082b20)' }} /></linearGradient>
           <pattern id="bk-p" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <path d="M0 0H12M0 0V12" stroke="#c9a45c" strokeOpacity=".28" strokeWidth=".7" />
             <circle cx="6" cy="6" r=".9" fill="#c9a45c" fillOpacity=".4" />

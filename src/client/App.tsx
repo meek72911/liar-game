@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { useRoom } from './net';
 import { setSound, sfx, soundOn } from './sound';
+import { nextTheme } from './theme';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
   Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
@@ -219,10 +220,11 @@ function Rules({ room, api, isHost }: { room: RoomView; api: Api; isHost: boolea
   );
 }
 
+const SUITS = ['\u2660', '\u2665', '\u2666', '\u2663'];
 function Avatar({ p, size = 40 }: { p: PlayerPublic | { name: string }; size?: number }) {
   const h = hue(p.name);
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.45, background: `linear-gradient(145deg, hsl(${h} 38% 34%), hsl(${(h + 40) % 360} 42% 20%))` }}>
+    <span className="avatar" data-suit={SUITS[[...p.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 4]} style={{ width: size, height: size, fontSize: size * 0.45, background: `linear-gradient(145deg, hsl(${h} 38% 34%), hsl(${(h + 40) % 360} 42% 20%))` }}>
       {p.name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -317,6 +319,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
       <header className="topbar">
         <div className="brand">LIAR</div>
         <div className="topright">
+          <button className="iconbtn" aria-label="Change table colour and card back" onClick={() => { nextTheme(); sfx('tap'); }}>{'\u25d0'}</button>
           <button className="iconbtn" aria-pressed={sound} aria-label={sound ? 'Sound on. Tap to mute' : 'Sound off. Tap to turn on'} onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) sfx('tap'); }}>{sound ? '\u266a' : '\u00d7'}</button>
           <div className="roomtag">Room {room.code}</div>
         </div>
