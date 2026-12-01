@@ -269,3 +269,11 @@ html[data-theme='midnight'] .felt { background: radial-gradient(ellipse at 50% 4
 /* suit badge on avatars */
 .avatar { position: relative; }
 .avatar::after { content: attr(data-suit); position: absolute; right: -3px; bottom: -3px; width: 38%; height: 38%; min-width: 12px; min-height: 12px; border-radius: 50%; background: var(--ink); color: var(--gold-bright); font-size: .32em; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 1px rgba(201,164,92,.7); font-family: serif; }
+
+/* win / lose */
+.finale.won .trophy { filter: drop-shadow(0 0 18px rgba(230,200,133,.75)); animation: glow 2s ease-in-out infinite; }
+.finale.lost .trophy { filter: grayscale(.85) brightness(.8); }
+.finale.lost::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(110,16,25,.55) 100%); animation: fadein .8s ease both; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 30px rgba(230,200,133,1)); } }
+@keyframes fadein { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .finale.won .trophy { animation: none; } }

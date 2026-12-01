@@ -487,8 +487,8 @@ function Finale({ api, room, game }: { api: Api; room: RoomView; game: GameView 
   useEffect(() => { sfx(youWon ? 'win' : 'lose'); }, []);
   const standings = room.players.filter((p) => !p.out).slice().sort((a, b) => (game.counts[a.id] ?? 99) - (game.counts[b.id] ?? 99));
   return (
-    <main className="panel-screen finale">
-      {!reduce && <Confetti />}
+    <main className={`panel-screen finale ${youWon ? 'won' : 'lost'}`}>
+      {!reduce && youWon && <Confetti />}
       <m.div className="trophy" initial={reduce ? false : { scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>{'\u265b'}</m.div>
       <h2 className="h2">{youWon ? 'You win!' : `${win?.name ?? 'Nobody'} wins`}</h2>
       <p className="muted">{game.endReason === 'forfeit' ? 'Everyone else left the table.' : youWon ? 'Straight face. Empty hand.' : 'Emptied their hand and survived the challenge.'}</p>
