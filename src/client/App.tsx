@@ -155,11 +155,11 @@ function Enter({ api, onBack }: { api: Api; onBack: () => void }) {
   );
 }
 
-function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal', preset: PresetId) => void }) {
+function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal' | 'hard', preset: PresetId) => void }) {
   const [name, setName] = useState(() => localStorage.getItem('liar.name') ?? '');
   const [bots, setBots] = useState(3);
   const [preset, setPreset] = useState<PresetId>('quick');
-  const [level, setLevel] = useState<'easy' | 'normal'>('normal');
+  const [level, setLevel] = useState<'easy' | 'normal' | 'hard'>('normal');
   const go = (e: React.FormEvent) => {
     e.preventDefault();
     const n = name.trim() || 'You';
@@ -183,7 +183,7 @@ function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name:
           <div className="chips">{[2, 3, 4].map((n) => <button type="button" key={n} className={`chip ${bots === n ? 'on' : ''}`} aria-pressed={bots === n} onClick={() => setBots(n)}>{n} bots</button>)}</div>
         </div>
         <div className="opt"><span className="optl">Difficulty</span>
-          <div className="chips">{(['easy', 'normal'] as const).map((l) => <button type="button" key={l} className={`chip ${level === l ? 'on' : ''}`} aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>)}</div>
+          <div className="chips">{(['easy', 'normal', 'hard'] as const).map((l) => <button type="button" key={l} className={`chip ${level === l ? 'on' : ''}`} aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>)}</div>
         </div>
         <button className="btn gold big">Deal me in</button>
       </form>
@@ -296,6 +296,20 @@ function useCountdown(api: Api, active: boolean) {
   return api.msLeft();
 }
 
+function SayBubble({ room }: { room: RoomView }) {
+  const say = room.say;
+  const [shown, setShown] = useState<number | null>(null);
+  useEffect(() => {
+    if (!say) return;
+    setShown(say.n);
+    const t = setTimeout(() => setShown(null), 3200);
+    return () => clearTimeout(t);
+  }, [say?.n]);
+  if (!say || shown !== say.n) return null;
+  const p = room.players.find((x) => x.id === say.from);
+  return <div className="say" role="status" key={say.n}><b>{p?.name ?? 'Someone'}</b> {say.text}</div>;
+}
+
 function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }) {
   const reduce = useReducedMotion();
   const me = room.you;
@@ -381,6 +395,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
         </div>
       </header>
 
+      <SayBubble room={room} />
       <section className="opps" aria-label="Opponents">
         {opponents.map((id) => {
           const p = room.players.find((x) => x.id === id)!;

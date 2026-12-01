@@ -1,6 +1,6 @@
 // Offline mode: the same rules engine as the server, run in the browser, with computer opponents.
 import { Game, Rng } from '../shared/engine';
-import { decideChallenge, decidePlay, reactMs, thinkMs, Level } from '../shared/bot';
+import { BotMemory, decideChallenge, decidePlay, Mind, NEUTRAL, PERSONAS, reactMs, thinkMs, Level } from '../shared/bot';
 import { presetById, PresetId } from '../shared/presets';
 import { DEFAULT_RULES, RoomView, RuleConfig, sanitizeRules } from '../shared/types';
 
@@ -30,6 +30,10 @@ export class OfflineRoom {
   readonly ids: string[] = [];
   private rng: Rng;
   private think = 1;
+  private memory = new BotMemory();
+  private say: { from: string; text: string; n: number } | undefined;
+  private sayN = 0;
+  private lastSeq = -1;
 
   constructor(private o: OfflineOptions) {
     this.rng = o.rng ?? defaultRng;
@@ -47,9 +51,29 @@ export class OfflineRoom {
   }
 
   private isBot = (id: string) => id !== HUMAN;
+  private mind(id: string): Mind { return { traits: PERSONAS[this.names[id]]?.traits ?? NEUTRAL, memory: this.o.level === 'hard' ? this.memory : undefined }; }
+  private talk(botId: string, kind: 'caught' | 'wrong' | 'busted' | 'win' | 'close', pct = 60) {
+    const lines = PERSONAS[this.names[botId]]?.lines[kind];
+    if (!lines || this.rng(100) >= pct) return;
+    this.say = { from: botId, text: lines[this.rng(lines.length)], n: ++this.sayN };
+  }
+  /** React to what just happened, once per game step. */
+  private react(g: Game) {
+    if (g.seq === this.lastSeq) return;
+    this.lastSeq = g.seq;
+    const r = g.reveal;
+    if (g.phase === 'reveal' && r) {
+      this.memory.observe(r.accusedId, r.truthful);
+      if (this.isBot(r.challengerId) && !r.truthful) this.talk(r.challengerId, 'caught');
+      else if (this.isBot(r.challengerId) && r.truthful) this.talk(r.challengerId, 'wrong');
+      else if (this.isBot(r.accusedId) && !r.truthful) this.talk(r.accusedId, 'busted');
+    } else if (g.phase === 'finished' && g.winner && this.isBot(g.winner)) this.talk(g.winner, 'win', 100);
+    else if (g.event?.type === 'play' && g.event.playerId && this.isBot(g.event.playerId) && (g.counts()[g.event.playerId] ?? 9) <= 2) this.talk(g.event.playerId, 'close', 35);
+  }
 
   start() {
     this.clear();
+    this.say = undefined; this.lastSeq = -1; this.memory = new BotMemory();
     this.game = new Game(this.ids, this.config, this.rng, HUMAN);
     this.after();
   }
@@ -82,8 +106,8 @@ export class OfflineRoom {
       const seq = g.seq;
       if (g.phase === 'turn' && g.turn && this.isBot(g.turn)) {
         const bot = g.turn;
-        this.later(thinkMs(this.o.level, this.rng, this.scale()), () => {
-          const m = decidePlay(g.view(bot), this.o.level, this.rng);
+        this.later(thinkMs(this.o.level, this.rng, this.scale() * this.mind(bot).traits!.think), () => {
+          const m = decidePlay(g.view(bot), this.o.level, this.rng, this.mind(bot));
           if (m.kind === 'play') g.play(bot, m.cardIds, seq);
           this.after();
         });
@@ -98,7 +122,7 @@ export class OfflineRoom {
         for (const bot of g.order.filter((p) => this.isBot(p) && p !== g.lastPlay?.playerId)) {
           this.later(Math.min(ms - 500, reactMs(this.rng, this.scale())), () => {
             if (g.seq !== seq || g.phase !== 'challenge') return;
-            const m = decideChallenge(g.view(bot), this.o.level, this.rng, bot);
+            const m = decideChallenge(g.view(bot), this.o.level, this.rng, bot, this.mind(bot));
             const r = m.kind === 'challenge' ? g.challenge(bot, seq) : g.pass(bot, seq);
             if (r.ok) this.after();
           });
@@ -109,6 +133,7 @@ export class OfflineRoom {
         this.later(ms, () => { g.finishReveal(seq); this.after(); });
       }
     }
+    this.react(g);
     this.o.onChange(this.view());
   }
 
@@ -124,6 +149,7 @@ export class OfflineRoom {
       game: g.view(HUMAN),
       deadlineIn: this.deadlineAt ? Math.max(0, this.deadlineAt - Date.now()) : null,
       serverNow: Date.now(),
+      say: this.say,
     };
   }
 }

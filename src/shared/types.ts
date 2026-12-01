@@ -107,6 +107,8 @@ export interface RoomView {
   players: PlayerPublic[];
   game: GameView | null;
   deadlineIn: number | null; // ms until the current timer fires
+  /** Latest table talk: a bot taunt (offline) or an emote (online). n changes with every new one. */
+  say?: { from: string; text: string; n: number };
   serverNow: number;
 }
 
