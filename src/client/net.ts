@@ -5,8 +5,9 @@ import type { RoomView, RuleConfig } from '../shared/types';
 const KEY = 'liar.session';
 // Server address: in the Android app it is typed once and stored; on the web the page's own origin is used.
 export const isNativeApp = () => /^(https|http|capacitor):\/\/localhost/.test(location.origin) && !!(window as any).Capacitor;
+export const DEFAULT_SERVER_URL = 'https://liar-game-2vuv.onrender.com';
 export const getServerUrl = (): string | undefined =>
-  (import.meta as any).env?.VITE_SERVER_URL || (isNativeApp() ? localStorage.getItem('liar.server') || undefined : undefined);
+  (import.meta as any).env?.VITE_SERVER_URL || (isNativeApp() ? localStorage.getItem('liar.server') || DEFAULT_SERVER_URL : undefined);
 export const setServerUrl = (u: string) => localStorage.setItem('liar.server', u.trim().replace(/\/+$/, ''));
 interface Session { code: string; playerId: string; token: string }
 type Reply = { ok: true; [k: string]: any } | { ok: false; error: string; message: string };
