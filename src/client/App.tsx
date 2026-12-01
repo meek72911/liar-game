@@ -5,6 +5,8 @@ import { useOffline } from './useOffline';
 import { PRESETS, presetById, PresetId } from '../shared/presets';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
+import { SettingsSheet, SheetId, StatsSheet, StatsStrip, Tutorial } from './extras';
+import { bump, getSettings, haptic, recordGame, setSetting } from './store';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
   Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
@@ -23,6 +25,9 @@ export function App() {
   const api = (offline.active ? offline : online) as Api;
   const { room } = api;
   const { booting, conn, notice } = online;
+  const [sheet, setSheet] = useState<SheetId | null>(() => (getSettings().tutorialSeen ? null : 'help'));
+  useEffect(() => { const f = () => setSheet('help'); document.addEventListener('liar:help', f); return () => document.removeEventListener('liar:help', f); }, []);
+  const closeSheet = () => { setSetting('tutorialSeen', true); setSheet(null); };
   const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
   useEffect(() => {
@@ -31,7 +36,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -41,6 +46,9 @@ export function App() {
     <LazyMotion features={loadMotion} strict>
     <div className="app">
       {body}
+      {sheet === 'help' && <Tutorial onClose={closeSheet} />}
+      {sheet === 'stats' && <StatsSheet onClose={closeSheet} />}
+      {sheet === 'settings' && <SettingsSheet onClose={closeSheet} />}
       {conn === 'offline' && !booting && !offline.active && <div className="offline" role="status">Reconnecting...</div>}
     </div>
     </LazyMotion>
@@ -53,7 +61,7 @@ function Splash({ text }: { text: string }) {
 
 // ---- Screen 1: landing ------------------------------------------------------
 
-function Landing({ onPlay, onOffline, notice }: { onPlay: () => void; onOffline: () => void; notice: string | null }) {
+function Landing({ onPlay, onOffline, onSheet, notice }: { onPlay: () => void; onOffline: () => void; onSheet: (s: SheetId) => void; notice: string | null }) {
   const reduce = useReducedMotion();
   const fan: Card[] = [
     { id: 'AS', rank: 1, suit: 'S' }, { id: 'KH', rank: 13, suit: 'H' }, { id: 'QD', rank: 12, suit: 'D' }, { id: 'JC', rank: 11, suit: 'C' }, { id: '10H', rank: 10, suit: 'H' },
@@ -80,6 +88,11 @@ function Landing({ onPlay, onOffline, notice }: { onPlay: () => void; onOffline:
       {notice && <p className="notice">{notice}</p>}
       <button className="btn gold big" onClick={onPlay}>Play with friends</button>
       <button className="btn ghost big" onClick={onOffline}>Play offline vs bots</button>
+      <div className="landing-tools">
+        <StatsStrip onOpen={() => onSheet('stats')} />
+        <button className="iconbtn" aria-label="How to play" onClick={() => onSheet('help')}>?</button>
+        <button className="iconbtn" aria-label="Settings" onClick={() => onSheet('settings')}>{'\u2699'}</button>
+      </div>
       <p className="fine">3 to 5 players. No sign-up. Works on phones.</p>
       <details className="howto privacy">
         <summary>Privacy</summary>
@@ -302,7 +315,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   useEffect(() => { if (myTurn) sfx('turn'); }, [myTurn]);
   useEffect(() => {
     document.title = myTurn ? '\u25cf Your turn - LIAR' : 'LIAR';
-    if (myTurn) { try { navigator.vibrate?.(60); } catch { /* not supported */ } }
+    if (myTurn) { haptic(60); }
     return () => { document.title = 'LIAR - the bluff card game'; };
   }, [myTurn]);
   useEffect(() => {
@@ -361,6 +374,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
       <header className="topbar">
         <div className="brand">LIAR</div>
         <div className="topright">
+          <button className="iconbtn" aria-label="How to play" onClick={() => document.dispatchEvent(new Event('liar:help'))}>?</button>
           <button className="iconbtn" aria-label="Change table colour and card back" onClick={() => { nextTheme(); sfx('tap'); }}>{'\u25d0'}</button>
           <button className="iconbtn" aria-pressed={sound} aria-label={sound ? 'Sound on. Tap to mute' : 'Sound off. Tap to turn on'} onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) sfx('tap'); }}>{sound ? '\u266a' : '\u00d7'}</button>
           <div className="roomtag">{room.code === 'OFFLINE' ? 'Offline vs bots' : `Room ${room.code}`}</div>
@@ -488,7 +502,11 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
   const reduce = useReducedMotion();
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
   const [flipped, setFlipped] = useState(!!reduce);
-  useEffect(() => { if (!reduce) try { navigator.vibrate?.([60, 40, 120]); } catch { /* unsupported */ } }, []);
+  useEffect(() => { if (!reduce) haptic([60, 40, 120]); }, []);
+  useEffect(() => {
+    if (r.challengerId === room.you) bump(r.truthful ? { wrongCalls: 1 } : { catches: 1, xp: 10 });
+    else if (r.accusedId === room.you && !r.truthful) bump({ caughtLying: 1 });
+  }, []);
   useEffect(() => {
     if (reduce) return;
     const t = setTimeout(() => setFlipped(true), 1300);
@@ -527,7 +545,7 @@ function Finale({ api, room, game }: { api: Api; room: RoomView; game: GameView 
   const win = room.players.find((p) => p.id === game.winner);
   const youWon = game.winner === room.you;
   const reduce = useReducedMotion();
-  useEffect(() => { sfx(youWon ? 'win' : 'lose'); }, []);
+  useEffect(() => { sfx(youWon ? 'win' : 'lose'); recordGame(youWon); }, []);
   const standings = room.players.filter((p) => !p.out).slice().sort((a, b) => (game.counts[a.id] ?? 99) - (game.counts[b.id] ?? 99));
   return (
     <main className={`panel-screen finale ${youWon ? 'won' : 'lost'}`}>

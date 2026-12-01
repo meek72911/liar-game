@@ -21,6 +21,7 @@ for (let i = 0; i < 5; i++) {
   const p = await ctx.newPage();
   const desktop = i === 4;
   await p.setViewport(desktop ? { width: 1280, height: 800, deviceScaleFactor: 1 } : { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.evaluateOnNewDocument(() => localStorage.setItem('liar.settings.v1', '{"tutorialSeen":true}'));
   p.on('pageerror', (e) => log(`PAGEERROR ${names[i]}`, e.message));
   pages.push(p);
 }
