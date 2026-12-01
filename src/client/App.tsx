@@ -1,0 +1,495 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
+import { useRoom } from './net';
+import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
+import {
+  Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
+} from '../shared/types';
+
+type Api = ReturnType<typeof useRoom>;
+const loadMotion = () => import('framer-motion').then((m) => m.domMax);
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const rankPlural = (r: number) => (r === 6 ? 'Sixes' : `${RANK_NAMES[r - 1]}s`);
+const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+
+export function App() {
+  const api = useRoom();
+  const { room, booting, conn, notice } = api;
+  const [screen, setScreen] = useState<'landing' | 'join'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
+
+  useEffect(() => {
+    if (room) history.replaceState(null, '', '/');
+  }, [room?.code]);
+
+  let body;
+  if (booting) body = <Splash text="Finding your seat..." />;
+  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen('join')} notice={notice} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
+  else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
+  else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
+  else body = <Splash text="Loading..." />;
+
+  return (
+    <LazyMotion features={loadMotion} strict>
+    <div className="app">
+      {body}
+      {conn === 'offline' && !booting && <div className="offline" role="status">Reconnecting...</div>}
+    </div>
+    </LazyMotion>
+  );
+}
+
+function Splash({ text }: { text: string }) {
+  return <div className="center-screen"><div className="logo-mark">{'\u2660'}</div><p className="muted">{text}</p></div>;
+}
+
+// ---- Screen 1: landing ------------------------------------------------------
+
+function Landing({ onPlay, notice }: { onPlay: () => void; notice: string | null }) {
+  const reduce = useReducedMotion();
+  const fan: Card[] = [
+    { id: 'AS', rank: 1, suit: 'S' }, { id: 'KH', rank: 13, suit: 'H' }, { id: 'QD', rank: 12, suit: 'D' }, { id: 'JC', rank: 11, suit: 'C' }, { id: '10H', rank: 10, suit: 'H' },
+  ];
+  return (
+    <main className="landing">
+      <div className="landing-glow" />
+      <div className="fan" aria-hidden>
+        {fan.map((c, i) => (
+          <m.div
+            key={c.id}
+            className="fan-card"
+            initial={reduce ? false : { y: 80, opacity: 0, rotate: 0 }}
+            animate={{ y: Math.abs(i - 2) * 10, opacity: 1, rotate: (i - 2) * 11 }}
+            transition={{ delay: reduce ? 0 : 0.15 + i * 0.09, type: 'spring', stiffness: 120, damping: 14 }}
+            style={{ zIndex: i }}
+          >
+            {i === 2 ? <CardBack /> : <CardFace card={c} />}
+          </m.div>
+        ))}
+      </div>
+      <h1 className="title">LIAR</h1>
+      <p className="tag">The card game where a straight face is the only thing that wins.</p>
+      {notice && <p className="notice">{notice}</p>}
+      <button className="btn gold big" onClick={onPlay}>Play with friends</button>
+      <p className="fine">3 to 5 players. No sign-up. Works on phones.</p>
+      <details className="howto privacy">
+        <summary>Privacy</summary>
+        <p>No accounts, no cookies, no ads, no tracking. Your nickname and cards are held in the server's memory only while a room is open, then deleted. Your browser keeps your nickname (to prefill it) and a seat key for this tab (so a refresh keeps your seat). Rooms that sit idle are removed automatically. LIAR is a free card game with no money, prizes or betting. For ages 13 and up. Pick a nickname that is not your real name if you prefer.</p>
+      </details>
+      <details className="howto">
+        <summary>How it works</summary>
+        <ol>
+          <li>Everyone gets cards. Whoever holds the Ace of Spades starts.</li>
+          <li>On your turn, place 1 to 4 cards face down and say they match the called rank. Aces first, then 2, 3 and on to King.</li>
+          <li>Tell the truth or bluff. Anyone else can shout <b>LIAR!</b></li>
+          <li>Caught bluffing? You pick up the whole pile. Called wrongly? They do.</li>
+          <li>First to empty their hand, and survive the last challenge, wins.</li>
+        </ol>
+      </details>
+    </main>
+  );
+}
+
+// ---- Screen 2: create or join ----------------------------------------------
+
+function Enter({ api, onBack }: { api: Api; onBack: () => void }) {
+  const preset = new URLSearchParams(location.search).get('join')?.toUpperCase().slice(0, 4) ?? '';
+  const [mode, setMode] = useState<'create' | 'join'>(preset ? 'join' : 'create');
+  const [name, setName] = useState(() => localStorage.getItem('liar.name') ?? '');
+  const [code, setCode] = useState(preset);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setErr('Pick a nickname first.');
+    if (mode === 'join' && code.trim().length < 4) return setErr('Room codes have 4 letters.');
+    setBusy(true); setErr('');
+    localStorage.setItem('liar.name', name.trim());
+    const r = mode === 'create' ? await api.create(name) : await api.join(code, name);
+    setBusy(false);
+    if (!r.ok) setErr(r.message);
+  };
+  return (
+    <main className="panel-screen">
+      <button className="link back" onClick={onBack}>{'\u2190'} Back</button>
+      <h2 className="h2">Take a seat</h2>
+      <div className="seg" role="tablist">
+        <button role="tab" aria-selected={mode === 'create'} className={mode === 'create' ? 'on' : ''} onClick={() => setMode('create')}>Create room</button>
+        <button role="tab" aria-selected={mode === 'join'} className={mode === 'join' ? 'on' : ''} onClick={() => setMode('join')}>Join room</button>
+      </div>
+      <form onSubmit={go} className="form">
+        <label>Your nickname
+          <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder="e.g. Maya" autoComplete="nickname" autoFocus={mode === 'create'} />
+        </label>
+        {mode === 'join' && (
+          <label>Room code
+            <input className="code-input" value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} placeholder="ABCD" autoCapitalize="characters" autoComplete="off" autoFocus={!!preset || mode === 'join'} />
+          </label>
+        )}
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="btn gold big" disabled={busy}>{busy ? 'One moment...' : mode === 'create' ? 'Create private room' : 'Join room'}</button>
+      </form>
+    </main>
+  );
+}
+
+// ---- Screen 3: lobby --------------------------------------------------------
+
+function Lobby({ api, room }: { api: Api; room: RoomView }) {
+  const isHost = room.hostId === room.you;
+  const link = `${location.origin}/?join=${room.code}`;
+  const [copied, setCopied] = useState('');
+  const [err, setErr] = useState('');
+  const copy = async (text: string, what: string) => {
+    try { await navigator.clipboard.writeText(text); } catch { /* ignore */ }
+    setCopied(what); setTimeout(() => setCopied(''), 1600);
+  };
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ title: 'LIAR', text: `Join my LIAR game. Code ${room.code}`, url: link }); return; } catch { /* cancelled */ } }
+    copy(link, 'link');
+  };
+  const n = room.players.length;
+  const slots = Array.from({ length: MAX_PLAYERS }, (_, i) => room.players[i] ?? null);
+  const start = async () => { const r = await api.start(); if (!r.ok) setErr(r.message); };
+  return (
+    <main className="panel-screen lobby">
+      <div className="lobby-head">
+        <span className="eyebrow">Private room</span>
+        <button className="codecard" onClick={() => copy(room.code, 'code')} aria-label={`Room code ${room.code.split('').join(' ')}. Tap to copy`}>
+          {room.code.split('').map((ch, i) => <span key={i}>{ch}</span>)}
+        </button>
+        <div className="row">
+          <button className="btn ghost" onClick={() => copy(link, 'link')}>{copied === 'link' ? 'Link copied' : 'Copy invite link'}</button>
+          <button className="btn ghost" onClick={share}>Share</button>
+        </div>
+        {copied === 'code' && <span className="muted small">Code copied</span>}
+      </div>
+
+      <ul className="seats" aria-label="Players">
+        {slots.map((p, i) => (
+          <li key={i} className={p ? 'seat filled' : 'seat'}>
+            {p ? (
+              <>
+                <Avatar p={p} />
+                <span className="pname">{p.name}{p.id === room.you ? ' (you)' : ''}</span>
+                {p.isHost && <span className="crown" title="Host">{'\u265b'} host</span>}
+                <span className={`dot ${p.connected ? 'on' : 'off'}`} title={p.connected ? 'Connected' : 'Disconnected'} />
+              </>
+            ) : <span className="empty">Waiting for a player...</span>}
+          </li>
+        ))}
+      </ul>
+
+      <Rules room={room} api={api} isHost={isHost} />
+
+      {err && <p className="error">{err}</p>}
+      {isHost ? (
+        <button className="btn gold big" disabled={n < MIN_PLAYERS} onClick={start}>
+          {n < MIN_PLAYERS ? `Need ${MIN_PLAYERS - n} more player${MIN_PLAYERS - n > 1 ? 's' : ''}` : `Deal ${n} players in`}
+        </button>
+      ) : (
+        <p className="muted center">Waiting for the host to start...</p>
+      )}
+      <button className="link" onClick={api.leave}>Leave room</button>
+    </main>
+  );
+}
+
+function Rules({ room, api, isHost }: { room: RoomView; api: Api; isHost: boolean }) {
+  const c = room.config;
+  const set = (p: Partial<RuleConfig>) => api.setConfig(p);
+  const Opt = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <div className="rule"><span>{label}</span><div className="chips">{children}</div></div>
+  );
+  const chip = (on: boolean, text: string, onClick: () => void) => (
+    <button key={text} className={`chip ${on ? 'on' : ''}`} disabled={!isHost} onClick={onClick} aria-pressed={on}>{text}</button>
+  );
+  return (
+    <details className="rules" open={isHost}>
+      <summary>House rules {isHost ? '' : '(host sets these)'}</summary>
+      <Opt label="Cards per play">{[1, 2, 3, 4].map((n) => chip(c.maxCardsPerPlay === n, `up to ${n}`, () => set({ maxCardsPerPlay: n })))}</Opt>
+      <Opt label="Time to call LIAR">{[5, 8, 12].map((s) => chip(c.challengeWindowMs === s * 1000, `${s}s`, () => set({ challengeWindowMs: s * 1000 })))}</Opt>
+      <Opt label="Turn timer">{[[0, 'off'], [30, '30s'], [45, '45s'], [90, '90s']].map(([s, t]) => chip(c.turnTimerMs === (s as number) * 1000, t as string, () => set({ turnTimerMs: (s as number) * 1000 })))}</Opt>
+      <Opt label="After a challenge">{chip(c.afterChallenge === 'nextSeat', 'next seat', () => set({ afterChallenge: 'nextSeat' }))}{chip(c.afterChallenge === 'loserLeads', 'loser leads', () => set({ afterChallenge: 'loserLeads' }))}</Opt>
+      <Opt label="Who opens">{chip(c.firstPlayer === 'aceOfSpades', 'Ace of Spades', () => set({ firstPlayer: 'aceOfSpades' }))}{chip(c.firstPlayer === 'random', 'random', () => set({ firstPlayer: 'random' }))}</Opt>
+      <Opt label="Win when">{chip(c.winCondition === 'surviveChallenge', 'last play survives', () => set({ winCondition: 'surviveChallenge' }))}{chip(c.winCondition === 'immediate', 'hand empty', () => set({ winCondition: 'immediate' }))}</Opt>
+    </details>
+  );
+}
+
+function Avatar({ p, size = 40 }: { p: PlayerPublic | { name: string }; size?: number }) {
+  const h = hue(p.name);
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.45, background: `linear-gradient(145deg, hsl(${h} 38% 34%), hsl(${(h + 40) % 360} 42% 20%))` }}>
+      {p.name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+// ---- Screen 4: table --------------------------------------------------------
+
+function useCountdown(api: Api, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(api.tick, 100);
+    return () => clearInterval(t);
+  }, [active]);
+  return api.msLeft();
+}
+
+function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }) {
+  const reduce = useReducedMotion();
+  const me = room.you;
+  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
+  const [sel, setSel] = useState<string[]>([]);
+  const [toast, setToast] = useState('');
+  const myTurn = game.phase === 'turn' && game.turn === me;
+  const inGame = game.hand !== null;
+  const ms = useCountdown(api, game.phase === 'challenge' || (game.phase === 'turn' && room.deadlineIn !== null));
+
+  useEffect(() => { setSel([]); }, [game.seq]);
+  useEffect(() => {
+    document.title = myTurn ? '\u25cf Your turn - LIAR' : 'LIAR';
+    if (myTurn) { try { navigator.vibrate?.(60); } catch { /* not supported */ } }
+    return () => { document.title = 'LIAR - the bluff card game'; };
+  }, [myTurn]);
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const get = async () => { try { lock = await (navigator as any).wakeLock?.request('screen'); } catch { /* not allowed */ } };
+    get();
+    const vis = () => { if (document.visibilityState === 'visible') get(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { document.removeEventListener('visibilitychange', vis); lock?.release().catch(() => {}); };
+  }, []);
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2200); };
+
+  const opponents = useMemo(() => {
+    const order = game.order;
+    const i = Math.max(0, order.indexOf(me));
+    return order.slice(i + 1).concat(order.slice(0, i)).filter((id) => id !== me);
+  }, [game.order.join(','), me]);
+
+  const toggle = (id: string) => {
+    if (!myTurn) return;
+    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= game.config.maxCardsPerPlay ? (flash(`Up to ${game.config.maxCardsPerPlay} cards per play`), s) : [...s, id]));
+  };
+  const act = async (p: Promise<{ ok: boolean; message?: string }>) => { const r = await p; if (!r.ok && r.message) flash(r.message); };
+
+  const lp = game.lastPlay;
+  const iAmAccused = lp?.playerId === me;
+  const canChallenge = game.phase === 'challenge' && inGame && !iAmAccused;
+  const passed = game.passes.includes(me);
+  const window = game.config.challengeWindowMs;
+  const frac = game.phase === 'challenge' && ms != null ? Math.max(0, Math.min(1, ms / window)) : null;
+  const turnFrac = game.phase === 'turn' && ms != null && game.config.turnTimerMs ? Math.max(0, Math.min(1, ms / game.config.turnTimerMs)) : null;
+
+  let status = '';
+  if (game.phase === 'turn') status = myTurn ? `Your turn. Place cards and call them ${rankPlural(game.rank)}.` : `${nameOf(game.turn!)} is choosing cards...`;
+  else if (game.phase === 'challenge' && lp) status = iAmAccused ? 'Your play is out. Hold your nerve.' : `${nameOf(lp.playerId)} put down ${plural(lp.count, 'card')} and says ${lp.count === 1 ? 'it is a' : 'they are'} ${lp.count === 1 ? RANK_NAMES[lp.claimRank - 1] : rankPlural(lp.claimRank)}.`;
+  else if (game.phase === 'reveal') status = 'Cards on the table...';
+  if (!inGame) status = 'You are watching. Your seat was released.';
+
+  const ev = game.event;
+  const evText = ev?.type === 'timeout' && ev.detail === 'auto-played' ? `${nameOf(ev.playerId!)} ran out of time. A card was played for them.`
+    : ev?.type === 'removed' ? `${nameOf(ev.playerId!)} left. Their cards were dealt to the others.` : '';
+
+  return (
+    <main className="table-screen">
+      <header className="topbar">
+        <div className="brand">LIAR</div>
+        <div className="roomtag">Room {room.code}</div>
+      </header>
+
+      <section className="opps" aria-label="Opponents">
+        {opponents.map((id) => {
+          const p = room.players.find((x) => x.id === id)!;
+          const turn = game.turn === id;
+          const accused = lp?.playerId === id && game.phase === 'challenge';
+          return (
+            <div key={id} className={`opp ${turn ? 'turn' : ''} ${accused ? 'accused' : ''} ${p.connected ? '' : 'away'}`}>
+              <Avatar p={p} size={46} />
+              <span className="oname">{p.name}</span>
+              <span className="ocount"><span className="mini-back" aria-hidden /> {game.counts[id]}</span>
+              {!p.connected && <span className="tiny">away</span>}
+              {game.phase === 'challenge' && game.passes.includes(id) && <span className="tiny ok">let it go</span>}
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="felt" aria-label="Table">
+        <div className="rank-medal" aria-live="polite">
+          <span className="rm-label">{game.phase === 'challenge' ? 'Claimed' : 'Next rank'}</span>
+          <AnimatePresence mode="popLayout">
+            <m.span key={game.rank} className="rm-rank" initial={reduce ? false : { y: 18, opacity: 0, scale: 0.8 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={reduce ? undefined : { y: -18, opacity: 0 }} transition={{ duration: 0.3 }}>
+              {RANK_LABELS[game.rank - 1]}
+            </m.span>
+          </AnimatePresence>
+        </div>
+        <PileStack count={game.pile} lastCount={lp?.count ?? 0} fresh={game.phase === 'challenge'} />
+        <div className="pilelabel">{game.pile === 0 ? 'Empty pile' : `${plural(game.pile, 'card')} in the pile`}</div>
+        {frac != null && (
+          <div className="ring" aria-label="Time left to call LIAR">
+            <div className="ring-fill" style={{ transform: `scaleX(${frac})` }} />
+          </div>
+        )}
+      </section>
+
+      <p className="status" aria-live="polite">{status}</p>
+      {evText && <p className="evtext">{evText}</p>}
+
+      <section className="actions">
+        {inGame && game.phase === 'turn' && (
+          <>
+            <button className="btn gold big" disabled={!myTurn || sel.length === 0} onClick={() => act(api.play(sel))}>
+              {myTurn ? (sel.length ? `Place ${plural(sel.length, 'card')} as ${rankPlural(game.rank)}` : 'Select 1 to ' + game.config.maxCardsPerPlay + ' cards') : 'Wait for your turn'}
+            </button>
+            {turnFrac != null && <div className="turnbar"><div style={{ transform: `scaleX(${turnFrac})` }} /></div>}
+          </>
+        )}
+        {canChallenge && (
+          <div className="challenge-row">
+            <button className="btn liar" onClick={() => act(api.challenge())}>LIAR!</button>
+            <button className="btn ghost" disabled={passed} onClick={() => act(api.pass())}>{passed ? 'Letting it go' : 'Let it go'}</button>
+          </div>
+        )}
+        {inGame && game.phase === 'challenge' && iAmAccused && <button className="btn ghost" disabled>Waiting for challenges...</button>}
+      </section>
+
+      {inGame && (
+        <section className="hand" aria-label="Your hand">
+          {(() => {
+            const sorted = sortHand(game.hand!);
+            const two = sorted.length > 7;
+            const rows = two ? [sorted.slice(0, Math.ceil(sorted.length / 2)), sorted.slice(Math.ceil(sorted.length / 2))] : [sorted];
+            let k = 0;
+            return rows.map((row, ri) => (
+              <div key={ri} className={`handrow ${two ? 'two' : ''}`} style={{ ["--rn" as string]: Math.max(2, row.length), ["--ang" as string]: two ? '0deg' : `${Math.min(2.2, 16 / row.length).toFixed(2)}deg` }}>
+                <AnimatePresence initial>
+                  {row.map((c, i) => (
+                    <HandCard key={c.id} card={c} index={k++} i={i} n={row.length} selected={sel.includes(c.id)} disabled={!myTurn} onClick={() => toggle(c.id)} />
+                  ))}
+                </AnimatePresence>
+              </div>
+            ));
+          })()}
+          <div className="handinfo">{myTurn ? `Selected ${sel.length} of ${game.config.maxCardsPerPlay} \u00b7 ` : ''}{game.hand!.length} cards {'\u00b7'} you are {nameOf(me)}</div>
+        </section>
+      )}
+
+      <AnimatePresence>{game.phase === 'reveal' && game.reveal && <RevealOverlay key={game.seq} game={game} room={room} />}</AnimatePresence>
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </main>
+  );
+}
+
+function PileStack({ count, lastCount, fresh }: { count: number; lastCount: number; fresh: boolean }) {
+  const reduce = useReducedMotion();
+  const shown = Math.min(count, 9);
+  return (
+    <div className="pile" aria-hidden>
+      <AnimatePresence>
+        {Array.from({ length: shown }, (_, i) => {
+          const isNewest = i >= shown - Math.min(lastCount, shown) && fresh;
+          const rot = ((i * 53) % 31) - 15;
+          return (
+            <m.div
+              key={i}
+              className="card pilecard"
+              style={{ zIndex: i }}
+              initial={reduce ? false : { y: 220, scale: 1.25, rotate: rot * 3, opacity: 0 }}
+              animate={{ y: -i * 1.5, x: ((i * 17) % 13) - 6, scale: 1, rotate: rot, opacity: 1 }}
+              exit={reduce ? { opacity: 0 } : { y: 40, opacity: 0, scale: 0.8 }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 20, delay: isNewest ? (i - (shown - lastCount)) * 0.08 : 0 }}
+            >
+              <CardBack />
+            </m.div>
+          );
+        })}
+      </AnimatePresence>
+      {count === 0 && <div className="pile-empty" />}
+      {count > 0 && <span className="pile-count">{count}</span>}
+    </div>
+  );
+}
+
+// ---- Screen 5: challenge reveal --------------------------------------------
+
+function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
+  const r = game.reveal!;
+  const reduce = useReducedMotion();
+  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
+  const [flipped, setFlipped] = useState(!!reduce);
+  useEffect(() => {
+    if (reduce) return;
+    const t = setTimeout(() => setFlipped(true), 1300);
+    return () => clearTimeout(t);
+  }, []);
+  const n = r.cards.length;
+  const flipEnd = reduce ? 0 : 1.3 + 0.45 * n + 0.5;
+  const fade = { duration: reduce ? 0 : 0.25 };
+  const you = room.you;
+  return (
+    <m.div className="reveal" ref={(el) => el?.focus()} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} role="dialog" aria-label="Challenge reveal">
+      <m.div className="liar-stamp" initial={reduce ? false : { scale: 3.2, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 18 }}>
+        LIAR!
+      </m.div>
+      <p className="who">{r.challengerId === you ? 'You call' : `${nameOf(r.challengerId)} calls`} {r.accusedId === you ? 'you out' : `${nameOf(r.accusedId)} out`}</p>
+      <p className="claim">Claimed: {plural(n, 'card')} of {rankPlural(r.claimRank)}</p>
+      <div className="reveal-cards">
+        {r.cards.map((c, i) => (
+          <FlipCard key={c.id} card={c} flipped={flipped} delay={i * 0.45} size={!reduce && flipped && c.rank !== r.claimRank ? 'wrong' : ''} />
+        ))}
+      </div>
+      <m.div className={`verdict ${r.truthful ? 'honest' : 'caught'}`} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: flipEnd, duration: reduce ? 0 : 0.35 }}>
+        <strong>{r.truthful ? 'It was the truth.' : 'Caught lying!'}</strong>
+        <span>
+          {r.collectorId === you ? 'You pick up' : `${nameOf(r.collectorId)} picks up`} {plural(r.pileSize, 'card')}.
+          {r.winnerId ? ` ${r.winnerId === you ? 'That was your last card!' : `${nameOf(r.winnerId)} is out of cards and wins!`}` : ''}
+        </span>
+      </m.div>
+    </m.div>
+  );
+}
+
+// ---- Screen 6: winner / rematch --------------------------------------------
+
+function Finale({ api, room, game }: { api: Api; room: RoomView; game: GameView }) {
+  const win = room.players.find((p) => p.id === game.winner);
+  const youWon = game.winner === room.you;
+  const reduce = useReducedMotion();
+  const standings = room.players.filter((p) => !p.out).slice().sort((a, b) => (game.counts[a.id] ?? 99) - (game.counts[b.id] ?? 99));
+  return (
+    <main className="panel-screen finale">
+      {!reduce && <Confetti />}
+      <m.div className="trophy" initial={reduce ? false : { scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>{'\u265b'}</m.div>
+      <h2 className="h2">{youWon ? 'You win!' : `${win?.name ?? 'Nobody'} wins`}</h2>
+      <p className="muted">{game.endReason === 'forfeit' ? 'Everyone else left the table.' : youWon ? 'Straight face. Empty hand.' : 'Emptied their hand and survived the challenge.'}</p>
+      <ul className="standings">
+        {standings.map((p, i) => (
+          <li key={p.id} className={p.id === game.winner ? 'first' : ''}>
+            <span className="place">{i + 1}</span><Avatar p={p} size={32} /><span className="pname">{p.name}{p.id === room.you ? ' (you)' : ''}</span>
+            <span className="left">{game.counts[p.id] === 0 ? 'out' : plural(game.counts[p.id] ?? 0, 'card')}</span>
+          </li>
+        ))}
+      </ul>
+      <button className="btn gold big" onClick={() => api.rematch()}>Rematch</button>
+      <button className="link" onClick={api.leave}>Leave room</button>
+    </main>
+  );
+}
+
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 46 }, (_, i) => ({
+    left: (i * 37) % 100, delay: (i % 12) * 0.18, dur: 2.8 + (i % 7) * 0.35, rot: (i * 47) % 360, c: ['#c9a45c', '#f4ecd8', '#2f8f6b', '#b3202a'][i % 4], w: 6 + (i % 4) * 3,
+  })), []);
+  return (
+    <div className="confetti" aria-hidden>
+      {bits.map((b, i) => <i key={i} style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, background: b.c, width: b.w, height: b.w * 1.6, transform: `rotate(${b.rot}deg)` }} />)}
+    </div>
+  );
+}
+
+// suppress unused warning for SUIT_SYMBOL import in some builds
+void SUIT_SYMBOL;
