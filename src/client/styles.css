@@ -251,3 +251,7 @@ input:focus { outline: none; border-color: var(--gold-bright); box-shadow: 0 0 0
 .reveal:focus { outline: none; }
 @font-face { font-family: 'Fraunces Fallback'; src: local('Georgia'); size-adjust: 104%; ascent-override: 92%; descent-override: 24%; }
 @font-face { font-family: 'Manrope Fallback'; src: local('Arial'); size-adjust: 104%; ascent-override: 98%; descent-override: 28%; }
+
+.topright { display: flex; align-items: center; gap: 12px; }
+.iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(201,164,92,.35); background: rgba(0,0,0,.25); color: var(--gold-bright); font-size: 20px; line-height: 1; }
+.tiny.warn { color: #ff9a8a; font-weight: 700; animation: breathe 1.2s ease-in-out infinite; }

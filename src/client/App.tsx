@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { useRoom } from './net';
+import { setSound, sfx, soundOn } from './sound';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
   Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
@@ -249,6 +250,12 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   const ms = useCountdown(api, game.phase === 'challenge' || (game.phase === 'turn' && room.deadlineIn !== null));
 
   useEffect(() => { setSel([]); }, [game.seq]);
+  const [sound, setSoundState] = useState(soundOn());
+  useEffect(() => {
+    if (game.phase === 'challenge') sfx('place');
+    else if (game.phase === 'reveal') { sfx('liar'); const t = setTimeout(() => sfx('flip'), 1300); return () => clearTimeout(t); }
+  }, [game.phase, game.seq]);
+  useEffect(() => { if (myTurn) sfx('turn'); }, [myTurn]);
   useEffect(() => {
     document.title = myTurn ? '\u25cf Your turn - LIAR' : 'LIAR';
     if (myTurn) { try { navigator.vibrate?.(60); } catch { /* not supported */ } }
@@ -298,7 +305,10 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
     <main className="table-screen">
       <header className="topbar">
         <div className="brand">LIAR</div>
-        <div className="roomtag">Room {room.code}</div>
+        <div className="topright">
+          <button className="iconbtn" aria-pressed={sound} aria-label={sound ? 'Sound on. Tap to mute' : 'Sound off. Tap to turn on'} onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) sfx('tap'); }}>{sound ? '\u266a' : '\u00d7'}</button>
+          <div className="roomtag">Room {room.code}</div>
+        </div>
       </header>
 
       <section className="opps" aria-label="Opponents">
@@ -312,6 +322,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
               <span className="oname">{p.name}</span>
               <span className="ocount"><span className="mini-back" aria-hidden /> {game.counts[id]}</span>
               {!p.connected && <span className="tiny">away</span>}
+              {game.counts[id] <= 2 && <span className="tiny warn">{game.counts[id] === 1 ? 'last card!' : '2 left'}</span>}
               {game.phase === 'challenge' && game.passes.includes(id) && <span className="tiny ok">let it go</span>}
             </div>
           );
@@ -459,6 +470,7 @@ function Finale({ api, room, game }: { api: Api; room: RoomView; game: GameView 
   const win = room.players.find((p) => p.id === game.winner);
   const youWon = game.winner === room.you;
   const reduce = useReducedMotion();
+  useEffect(() => { sfx(youWon ? 'win' : 'lose'); }, []);
   const standings = room.players.filter((p) => !p.out).slice().sort((a, b) => (game.counts[a.id] ?? 99) - (game.counts[b.id] ?? 99));
   return (
     <main className="panel-screen finale">
