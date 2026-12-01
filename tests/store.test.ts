@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { levelOf, levelSpan, recordGame, bump, resetStats } from '../src/client/store';
+import { levelOf, levelSpan, recordGame, bump, resetStats, setGameCtx, getMeta, getStats, takeToasts, dailySeed } from '../src/client/store';
 import { PRESETS, presetById } from '../src/shared/presets';
 import { sanitizeRules } from '../src/shared/types';
 
@@ -26,5 +26,28 @@ describe('presets', () => {
       expect(r.maxCardsPerPlay).toBeGreaterThanOrEqual(1);
     }
     expect(presetById('nope').id).toBe('quick');
+  });
+});
+
+describe('daily and achievements', () => {
+  it('daily win starts a streak once per day and unlocks achievements', () => {
+    resetStats();
+    setGameCtx({ daily: true, level: 'hard' });
+    recordGame(true);
+    expect(getMeta().dailyStreak).toBe(1);
+    recordGame(true); // same day again does not add
+    expect(getMeta().dailyStreak).toBe(1);
+    expect(getStats().wins).toBe(2);
+    const t = takeToasts();
+    expect(t).toContain('Dealt in');
+    expect(t).toContain('Daily driver');
+    expect(t).toContain('Against the odds');
+    expect(takeToasts()).toEqual([]);
+    setGameCtx({});
+    resetStats();
+  });
+  it('daily seed is stable per date', () => {
+    expect(dailySeed('2026-12-01')).toBe(dailySeed('2026-12-01'));
+    expect(dailySeed('2026-12-01')).not.toBe(dailySeed('2026-12-02'));
   });
 });

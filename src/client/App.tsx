@@ -5,8 +5,8 @@ import { useOffline } from './useOffline';
 import { PRESETS, presetById, PresetId } from '../shared/presets';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
-import { SettingsSheet, SheetId, StatsSheet, StatsStrip, Tutorial } from './extras';
-import { bump, getSettings, haptic, recordGame, setSetting } from './store';
+import { DailyButton, SettingsSheet, SheetId, StatsSheet, StatsStrip, Toasts, Tutorial } from './extras';
+import { bump, getSettings, haptic, recordGame, setSetting, takeToasts, useMeta } from './store';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
   Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
@@ -27,6 +27,9 @@ export function App() {
   const { booting, conn, notice } = online;
   const [sheet, setSheet] = useState<SheetId | null>(() => (getSettings().tutorialSeen ? null : 'help'));
   useEffect(() => { const f = () => setSheet('help'); document.addEventListener('liar:help', f); return () => document.removeEventListener('liar:help', f); }, []);
+  const meta = useMeta();
+  const [toasts, setToasts] = useState<string[]>([]);
+  useEffect(() => { const t = takeToasts(); if (t.length) setToasts(t); }, [meta]);
   const closeSheet = () => { setSetting('tutorialSeen', true); setSheet(null); };
   const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
@@ -36,7 +39,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onDaily={() => offline.begin(localStorage.getItem('liar.name') || 'You', 3, 'normal', 'quick', true)} onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -46,6 +49,7 @@ export function App() {
     <LazyMotion features={loadMotion} strict>
     <div className="app">
       {body}
+      <Toasts items={toasts} onDone={() => setToasts([])} />
       {sheet === 'help' && <Tutorial onClose={closeSheet} />}
       {sheet === 'stats' && <StatsSheet onClose={closeSheet} />}
       {sheet === 'settings' && <SettingsSheet onClose={closeSheet} />}
@@ -61,7 +65,7 @@ function Splash({ text }: { text: string }) {
 
 // ---- Screen 1: landing ------------------------------------------------------
 
-function Landing({ onPlay, onOffline, onSheet, notice }: { onPlay: () => void; onOffline: () => void; onSheet: (s: SheetId) => void; notice: string | null }) {
+function Landing({ onPlay, onOffline, onDaily, onSheet, notice }: { onDaily: () => void; onPlay: () => void; onOffline: () => void; onSheet: (s: SheetId) => void; notice: string | null }) {
   const reduce = useReducedMotion();
   const fan: Card[] = [
     { id: 'AS', rank: 1, suit: 'S' }, { id: 'KH', rank: 13, suit: 'H' }, { id: 'QD', rank: 12, suit: 'D' }, { id: 'JC', rank: 11, suit: 'C' }, { id: '10H', rank: 10, suit: 'H' },
@@ -88,6 +92,7 @@ function Landing({ onPlay, onOffline, onSheet, notice }: { onPlay: () => void; o
       {notice && <p className="notice">{notice}</p>}
       <button className="btn gold big" onClick={onPlay}>Play with friends</button>
       <button className="btn ghost big" onClick={onOffline}>Play offline vs bots</button>
+      <DailyButton onPlay={onDaily} />
       <div className="landing-tools">
         <StatsStrip onOpen={() => onSheet('stats')} />
         <button className="iconbtn" aria-label="How to play" onClick={() => onSheet('help')}>?</button>

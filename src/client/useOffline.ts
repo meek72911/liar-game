@@ -3,6 +3,10 @@ import type { RoomView } from '../shared/types';
 import type { Level } from '../shared/bot';
 import type { PresetId } from '../shared/presets';
 import { OfflineRoom } from './offline';
+import { dailySeed, setGameCtx } from './store';
+import type { Rng } from '../shared/engine';
+
+const lcg = (seed: number): Rng => { let s = seed >>> 0; return (n) => { s = (s * 1664525 + 1013904223) >>> 0; return Math.floor((s / 2 ** 32) * n); }; };
 
 /** Same surface as useRoom, but the game runs on this device against computer players. */
 export function useOffline() {
@@ -20,9 +24,10 @@ export function useOffline() {
   const ok = async () => ({ ok: true as const });
   return {
     room, active: room !== null,
-    begin: (name: string, bots: number, level: Level, preset: PresetId = 'quick') => {
+    begin: (name: string, bots: number, level: Level, preset: PresetId = 'quick', daily = false) => {
       eng.current?.destroy();
-      eng.current = new OfflineRoom({ name, bots, level, preset, onChange });
+      setGameCtx({ level, preset, daily });
+      eng.current = new OfflineRoom({ name, bots, level, preset, onChange, dealRng: daily ? () => lcg(dailySeed()) : undefined });
     },
     msLeft: () => (deadlineAt.current == null ? null : Math.max(0, deadlineAt.current - performance.now())),
     tick: () => force((n) => n + 1),
@@ -32,6 +37,6 @@ export function useOffline() {
     challenge: async () => eng.current?.challenge() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     pass: async () => eng.current?.pass() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     rematch: async () => { eng.current?.rematch(); return { ok: true as const }; },
-    leave: async () => { eng.current?.destroy(); eng.current = null; setRoom(null); },
+    leave: async () => { setGameCtx({}); eng.current?.destroy(); eng.current = null; setRoom(null); },
   };
 }

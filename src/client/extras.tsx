@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getServerUrl, isNativeApp, setServerUrl } from './net';
-import { levelSpan, resetStats, setSetting, useSettings, useStats } from './store';
+import { ACHIEVEMENTS, levelSpan, resetStats, setSetting, todayKey, useMeta, useSettings, useStats } from './store';
 import { setSound, soundOn } from './sound';
 import { getTheme, setTheme, THEME_IDS } from './theme';
 
@@ -64,8 +64,26 @@ export function StatsStrip({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+export function DailyButton({ onPlay }: { onPlay: () => void }) {
+  const m = useMeta();
+  const done = m.dailyDone === todayKey();
+  return (
+    <button className="btn ghost big daily" onClick={onPlay}>
+      <span>Daily challenge</span>
+      <small>{done ? `Done today \u00b7 ${m.dailyStreak} day streak` : m.dailyStreak > 0 ? `Win to keep your ${m.dailyStreak} day streak` : 'Same deal for everyone today. Win it.'}</small>
+    </button>
+  );
+}
+
+export function Toasts({ items, onDone }: { items: string[]; onDone: () => void }) {
+  useEffect(() => { if (!items.length) return; const t = setTimeout(onDone, 3800); return () => clearTimeout(t); }, [items, onDone]);
+  if (!items.length) return null;
+  return <div className="toasts" role="status">{items.map((t) => <div key={t} className="toast">{'\u2605'} Achievement: <b>{t}</b></div>)}</div>;
+}
+
 export function StatsSheet({ onClose }: { onClose: () => void }) {
   const st = useStats();
+  const meta = useMeta();
   const { level, into, need } = levelSpan(st.xp);
   const rows: [string, string | number][] = [
     ['Games played', st.games], ['Wins', st.wins], ['Win rate', st.games ? `${Math.round((st.wins / st.games) * 100)}%` : '-'],
@@ -77,6 +95,8 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
       <p className="muted small">Saved on this device only.</p>
       <div className="lvlbig"><strong>Level {level}</strong><span className="xpbar"><i style={{ width: `${Math.round((into / need) * 100)}%` }} /></span><span className="small muted">{into} / {need} XP to next level</span></div>
       <dl className="statgrid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <h3 className="subh">Achievements</h3>
+      <ul className="achs">{ACHIEVEMENTS.map((a) => <li key={a.id} className={meta.ach[a.id] ? 'got' : ''}><span className="medal" aria-hidden>{meta.ach[a.id] ? '\u2605' : '\u2606'}</span><span><b>{a.title}</b><small>{a.desc}</small></span></li>)}</ul>
     </Sheet>
   );
 }

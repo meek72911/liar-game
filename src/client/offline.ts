@@ -13,6 +13,8 @@ export interface OfflineOptions {
   bots: number; // 2-4
   level: Level;
   preset?: PresetId;
+  /** Fixed shuffle for the daily challenge. */
+  dealRng?: () => Rng;
   rng?: Rng;
   /** Multiplies bot think time (tests use 0). */
   thinkScale?: number;
@@ -74,7 +76,7 @@ export class OfflineRoom {
   start() {
     this.clear();
     this.say = undefined; this.lastSeq = -1; this.memory = new BotMemory();
-    this.game = new Game(this.ids, this.config, this.rng, HUMAN);
+    this.game = new Game(this.ids, this.config, this.o.dealRng ? this.o.dealRng() : this.rng, HUMAN);
     this.after();
   }
 
