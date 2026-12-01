@@ -28,15 +28,11 @@ describe('bot decisions', () => {
               expect(g.play(t, m.cardIds, g.seq).ok).toBe(true);
             }
           } else if (g.phase === 'challenge') {
-            const lp = g.lastPlay!.playerId;
-            let ended = false;
-            for (const p of g.order.filter((x) => x !== lp)) {
-              const m = decideChallenge(g.view(p), level, rng, p);
-              const r = m.kind === 'challenge' ? g.challenge(p, g.seq) : g.pass(p, g.seq);
-              expect(r.ok).toBe(true);
-              if (m.kind === 'challenge' || g.phase !== 'challenge') { ended = true; break; }
-            }
-            if (!ended && g.phase === 'challenge') g.closeWindow(g.seq);
+            const p = g.challenger!;
+            expect(p).not.toBe(g.lastPlay!.playerId);
+            const m = decideChallenge(g.view(p), level, rng, p);
+            const r = m.kind === 'challenge' ? g.challenge(p, g.seq) : g.pass(p, g.seq);
+            expect(r.ok).toBe(true);
           } else if (g.phase === 'reveal') g.finishReveal(g.seq);
           expect(g.totalCards()).toBe(52);
         }

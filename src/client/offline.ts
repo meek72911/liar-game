@@ -129,8 +129,7 @@ export class OfflineRoom {
     let actor: string | null = null;
     if (g.phase === 'turn') actor = g.turn;
     else if (g.phase === 'challenge' && g.lastPlay) {
-      const order = g.order; const from = order.indexOf(g.lastPlay.playerId);
-      for (let k = 1; k < order.length; k++) { const id = order[(from + k) % order.length]; if (!g.passes.includes(id)) { actor = id; break; } }
+      actor = g.challenger;
     } else if (g.phase === 'reveal' && g.reveal) this.viewer = g.reveal.challengerId;
     if (actor && actor !== this.viewer) { this.viewer = actor; this.cover = actor; }
     else if (actor && !this.cover && this.lastActor !== actor) this.cover = actor;
@@ -159,11 +158,13 @@ export class OfflineRoom {
         this.later(ms, () => { g.autoPlay(seq); this.after(); });
       } else if (g.phase === 'challenge' && this.hot) {
         // pass-and-play: each person decides in turn, no timer
-      } else if (g.phase === 'challenge') {
+      } else if (g.phase === 'challenge' && g.challenger) {
+        // Only one player holds the right to call LIAR at a time. The timer is theirs alone.
         const ms = this.config.challengeWindowMs;
+        const bot = g.challenger;
         this.deadlineAt = Date.now() + ms;
         this.later(ms, () => { g.closeWindow(seq); this.after(); });
-        for (const bot of g.order.filter((p) => this.isBot(p) && p !== g.lastPlay?.playerId)) {
+        if (this.isBot(bot)) {
           this.later(Math.min(ms - 500, reactMs(this.rng, this.scale())), () => {
             if (g.seq !== seq || g.phase !== 'challenge') return;
             const m = decideChallenge(g.view(bot), this.o.level, this.rng, bot, this.mind(bot));

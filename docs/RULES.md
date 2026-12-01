@@ -16,15 +16,15 @@ Fixed: one 52-card deck, 3-5 players, dealt round-robin (3p: 18/17/17, 4p: 13 ea
 `lobby -> turn -> challenge -> (turn | reveal -> turn) ... -> finished -> (rematch) lobby`
 
 - `turn`: only the player on turn may play 1..N cards from their hand, claiming the required rank.
-- `challenge`: others may press LIAR! or "Let it go". Ends when someone challenges, the window times out, or everyone else lets it go.
+- `challenge`: only the next player (after the one who played) may press LIAR! or "Let it go". If they let it go, or their own timer runs out, the right moves to the following player, skipping the one who played. Ends when someone challenges or every other player has let it go.
 - `reveal`: played cards are public for a few seconds, pile moves to the loser, then play continues (or the game ends).
 - `finished`: winner decided. Anyone can press Rematch (back to the lobby with the same people).
 
 ## Deterministic edge-case handling
-- Simultaneous challenges: the server handles messages in arrival order. The first wins; every later one gets "stale" (every state change bumps a sequence number the client must echo).
+- Out-of-turn challenges are rejected ('not-your-call'). Duplicate or late messages get "stale" (every state change bumps a sequence number the client must echo).
 - Replayed / duplicate network events: each action carries a unique id; repeats are acknowledged and ignored. Actions with an old sequence number are rejected.
 - Invalid turn, cards not held, 0 or too many cards, duplicate card ids: rejected with a message. Nothing changes.
-- Challenge timeout: play moves on, rank advances.
+- Challenge timeout: that player's turn to call is skipped and the right moves on. If all skip, play moves on and the rank advances.
 - Empty hand before resolution: the player who plays their last card must survive the challenge window. If unchallenged they win. If challenged and honest, they win and the challenger takes the pile. If challenged and bluffing, they take the pile and play on.
 - Disconnect: seat is held (default 60s). A refreshed browser resumes with its saved seat token. After the grace time the player is removed and their cards are dealt to the others. If the removed player was on turn, the turn passes on with the same rank. If they were the accused, the pile stays and play moves on. If only one player remains they win by forfeit.
 - Room owner disconnects: host passes to the next connected player in join order immediately.

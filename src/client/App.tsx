@@ -110,7 +110,7 @@ function Landing({ onHot, onPlay, onOffline, onDaily, onSheet, notice }: { onHot
         <ol>
           <li>Everyone gets cards. Whoever holds the Ace of Spades starts.</li>
           <li>On your turn, place 1 to 4 cards face down and say they match the called rank. Aces first, then 2, 3 and on to King.</li>
-          <li>Tell the truth or bluff. Anyone else can shout <b>LIAR!</b></li>
+          <li>Tell the truth or bluff. Only the next player may shout <b>LIAR!</b> If they let it go, the right passes to the one after.</li>
           <li>Caught bluffing? You pick up the whole pile. Called wrongly? They do.</li>
           <li>First to empty their hand, and survive the last challenge, wins.</li>
         </ol>
@@ -273,7 +273,7 @@ function Rules({ room, api, isHost }: { room: RoomView; api: Api; isHost: boolea
     <details className="rules" open={isHost}>
       <summary>House rules {isHost ? '' : '(host sets these)'}</summary>
       <Opt label="Cards per play">{[1, 2, 3, 4].map((n) => chip(c.maxCardsPerPlay === n, `up to ${n}`, () => set({ maxCardsPerPlay: n })))}</Opt>
-      <Opt label="Time to call LIAR">{[5, 8, 12].map((s) => chip(c.challengeWindowMs === s * 1000, `${s}s`, () => set({ challengeWindowMs: s * 1000 })))}</Opt>
+      <Opt label="Time per player to call LIAR">{[5, 8, 12].map((s) => chip(c.challengeWindowMs === s * 1000, `${s}s`, () => set({ challengeWindowMs: s * 1000 })))}</Opt>
       <Opt label="Turn timer">{[[0, 'off'], [30, '30s'], [45, '45s'], [90, '90s']].map(([s, t]) => chip(c.turnTimerMs === (s as number) * 1000, t as string, () => set({ turnTimerMs: (s as number) * 1000 })))}</Opt>
       <Opt label="Mode">{PRESETS.map((p) => chip(Object.entries(p.config).every(([k, v]) => (c as any)[k] === v), p.label, () => set(p.config)))}</Opt>
       <Opt label="After a challenge">{chip(c.afterChallenge === 'nextSeat', 'next seat', () => set({ afterChallenge: 'nextSeat' }))}{chip(c.afterChallenge === 'loserLeads', 'loser leads', () => set({ afterChallenge: 'loserLeads' }))}</Opt>
@@ -396,15 +396,15 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
     // Keyboard: L calls LIAR, Enter places the selected cards.
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-      if (e.key.toLowerCase() === 'l' && game.phase === 'challenge' && inGame && !iAmAccusedEarly) { api.challenge(); }
+      if (e.key.toLowerCase() === 'l' && game.phase === 'challenge' && inGame && !iAmAccusedEarly && game.challenger === me) { api.challenge(); }
       else if (e.key === 'Enter' && myTurn && sel.length > 0 && (e.target as HTMLElement)?.tagName !== 'BUTTON') { api.play(sel); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
   const iAmAccused = lp?.playerId === me;
-  const canChallenge = game.phase === 'challenge' && inGame && !iAmAccused;
-  const passed = game.passes.includes(me);
+  const canChallenge = game.phase === 'challenge' && inGame && !iAmAccused && game.challenger === me;
+  const passed = false;
   const window = game.config.challengeWindowMs;
   const frac = game.phase === 'challenge' && ms != null ? Math.max(0, Math.min(1, ms / window)) : null;
   const turnFrac = game.phase === 'turn' && ms != null && game.config.turnTimerMs ? Math.max(0, Math.min(1, ms / game.config.turnTimerMs)) : null;
@@ -446,6 +446,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
               {!p.connected && <span className="tiny">away</span>}
               {game.counts[id] <= 2 && <span className="tiny warn">{game.counts[id] === 1 ? 'last card!' : '2 left'}</span>}
               {game.phase === 'challenge' && game.passes.includes(id) && <span className="tiny ok">let it go</span>}
+              {game.phase === 'challenge' && game.challenger === id && <span className="tiny warn">deciding...</span>}
             </div>
           );
         })}
@@ -487,7 +488,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
             <button className="btn ghost" disabled={passed} onClick={() => act(api.pass())}>{passed ? 'Letting it go' : 'Let it go'}</button>
           </div>
         )}
-        {inGame && game.phase === 'challenge' && iAmAccused && <button className="btn ghost" disabled>Waiting for challenges...</button>}
+        {inGame && game.phase === 'challenge' && !canChallenge && <button className="btn ghost" disabled>{iAmAccused ? `Waiting for ${nameOf(game.challenger!)} to decide...` : `${nameOf(game.challenger!)} may call LIAR...`}</button>}
       </section>
 
       {inGame && (

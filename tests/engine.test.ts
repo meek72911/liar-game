@@ -12,6 +12,9 @@ function seeded(seed: number): Rng {
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const mk = (n: number, seed = 1, cfg: Partial<RuleConfig> = {}) => new Game(ids(n), { ...DEFAULT_RULES, ...cfg }, seeded(seed));
 
+/** Everyone in line lets it go (timers run out one after another). */
+function passAll(g: Game) { let n = 0; while (g.phase === 'challenge' && n++ < 10) g.closeWindow(g.seq); }
+
 describe('deal', () => {
   it.each([3, 4, 5])('deals all 52 cards evenly for %i players', (n) => {
     const g = mk(n);
@@ -86,7 +89,7 @@ describe('play and challenge', () => {
     const g = mk(3);
     rig(g, 'p1', ['AS', '5H']);
     g.play('p1', ['AS'], g.seq);
-    g.closeWindow(g.seq);
+    passAll(g);
     expect(g.turn).toBe('p2');
     expect(g.rank).toBe(2);
     rig(g, 'p2', ['9C']);
@@ -100,21 +103,48 @@ describe('play and challenge', () => {
     const g = mk(4);
     rig(g, 'p1', ['AS', 'AH', 'KD']);
     g.play('p1', ['AS', 'AH', 'KD'], g.seq);
-    g.challenge('p3', g.seq);
+    g.challenge('p2', g.seq);
     expect(g.reveal!.truthful).toBe(false);
     expect(g.reveal!.collectorId).toBe('p1');
   });
 
-  it('cannot challenge own play; only one challenge wins; replay is stale', () => {
+  it('cannot challenge own play; only the next player may call; replay is stale', () => {
     const g = mk(5);
     const first = g.turn!;
     g.play(first, [g.hands[first][0].id], g.seq);
     const s = g.seq;
+    const a = g.challenger!;
+    expect(a).toBe(g.order[(g.order.indexOf(first) + 1) % 5]);
     expect(g.challenge(first, s)).toMatchObject({ ok: false, error: 'self-challenge' });
-    const [a, b] = g.order.filter((p) => p !== first);
+    const b = g.order.find((p) => p !== first && p !== a)!;
+    expect(g.challenge(b, s)).toMatchObject({ ok: false, error: 'not-your-call' });
+    expect(g.pass(b, s)).toMatchObject({ ok: false, error: 'not-your-call' });
     expect(g.challenge(a, s).ok).toBe(true);
-    expect(g.challenge(b, s)).toMatchObject({ ok: false, error: 'stale' });
     expect(g.challenge(a, s)).toMatchObject({ ok: false, error: 'stale' });
+  });
+
+  it('the right to call moves to the next player when one lets it go, skipping the one who played', () => {
+    const g = mk(4);
+    const first = g.turn!;
+    g.play(first, [g.hands[first][0].id], g.seq);
+    const seen: string[] = [];
+    while (g.phase === 'challenge') { seen.push(g.challenger!); expect(g.pass(g.challenger!, g.seq).ok).toBe(true); }
+    const i = g.order.indexOf(first);
+    expect(seen).toEqual([1, 2, 3].map((k) => g.order[(i + k) % 4]));
+    expect(g.phase).toBe('turn');
+    expect(g.rank).toBe(2);
+  });
+
+  it('a later player can call after earlier ones let it go', () => {
+    const g = mk(4);
+    const first = g.turn!;
+    g.play(first, [g.hands[first][0].id], g.seq);
+    g.pass(g.challenger!, g.seq);
+    const second = g.challenger!;
+    g.pass(second, g.seq);
+    const third = g.challenger!;
+    expect(g.challenge(third, g.seq).ok).toBe(true);
+    expect(g.reveal!.challengerId).toBe(third);
   });
 
   it('challenge outside the window is rejected', () => {
@@ -127,6 +157,8 @@ describe('play and challenge', () => {
     const first = g.turn!;
     g.play(first, [g.hands[first][0].id], g.seq);
     expect(g.closeWindow(g.seq).ok).toBe(true);
+    expect(g.phase).toBe('challenge'); // only the first challenger timed out
+    passAll(g);
     expect(g.phase).toBe('turn');
     expect(g.rank).toBe(2);
     expect(g.turn).toBe(g.order[(g.order.indexOf(first) + 1) % 3]);
@@ -136,10 +168,9 @@ describe('play and challenge', () => {
     const g = mk(3);
     const first = g.turn!;
     g.play(first, [g.hands[first][0].id], g.seq);
-    const others = g.order.filter((p) => p !== first);
-    g.pass(others[0], g.seq);
+    g.pass(g.challenger!, g.seq);
     expect(g.phase).toBe('challenge');
-    g.pass(others[1], g.seq);
+    g.pass(g.challenger!, g.seq);
     expect(g.phase).toBe('turn');
   });
 
@@ -148,7 +179,7 @@ describe('play and challenge', () => {
     const first = g.turn!;
     g.play(first, [g.hands[first][0].id], g.seq);
     const old = g.seq;
-    g.challenge(g.order.find((p) => p !== first)!, old);
+    g.challenge(g.challenger!, old);
     expect(g.closeWindow(old)).toMatchObject({ ok: false });
   });
 
@@ -157,7 +188,7 @@ describe('play and challenge', () => {
     g.rank = 13;
     const first = g.turn!;
     g.play(first, [g.hands[first][0].id], g.seq);
-    g.closeWindow(g.seq);
+    passAll(g);
     expect(g.rank).toBe(1);
   });
 
@@ -165,7 +196,7 @@ describe('play and challenge', () => {
     const g = mk(3, 2, { afterChallenge: 'loserLeads' });
     rig(g, 'p1', ['AS', '5H']);
     g.play('p1', ['5H'], g.seq);
-    g.challenge('p3', g.seq);
+    g.challenge('p2', g.seq);
     g.finishReveal(g.seq);
     expect(g.turn).toBe('p1');
   });
@@ -173,7 +204,7 @@ describe('play and challenge', () => {
     const g = mk(3);
     rig(g, 'p1', ['AS', '5H']);
     g.play('p1', ['5H'], g.seq);
-    g.challenge('p3', g.seq);
+    g.challenge('p2', g.seq);
     g.finishReveal(g.seq);
     expect(g.turn).toBe('p2');
     expect(g.rank).toBe(2);
@@ -196,7 +227,7 @@ describe('winning', () => {
     const g = emptyHandGame();
     g.play('p1', [g.hands['p1'][0].id], g.seq);
     expect(g.phase).toBe('challenge');
-    g.closeWindow(g.seq);
+    passAll(g);
     expect(g.phase).toBe('finished');
     expect(g.winner).toBe('p1');
   });
@@ -278,10 +309,9 @@ describe('timeouts and removals', () => {
     const g = mk(4);
     const t = g.turn!;
     g.play(t, [g.hands[t][0].id], g.seq);
-    const others = g.order.filter((p) => p !== t);
-    g.pass(others[0], g.seq);
-    g.pass(others[1], g.seq);
-    g.removePlayer(others[2]);
+    g.pass(g.challenger!, g.seq);
+    g.pass(g.challenger!, g.seq);
+    g.removePlayer(g.challenger!);
     expect(g.phase).toBe('turn');
   });
 });
@@ -304,7 +334,7 @@ describe('hidden information', () => {
     const g = mk(3);
     const t = g.turn!;
     g.play(t, [g.hands[t][0].id], g.seq);
-    const other = g.order.find((p) => p !== t)!;
+    const other = g.challenger!;
     g.challenge(other, g.seq);
     expect(g.view(other).reveal!.cards.length).toBe(1);
   });
@@ -328,10 +358,9 @@ describe('simulation', () => {
           expect(g.play(p, pick.map((c) => c.id), g.seq).ok).toBe(true);
         } else if (g.phase === 'challenge') {
           const lp = g.lastPlay!;
-          const others = g.order.filter((p) => p !== lp.playerId);
           const r = rng(4);
-          if (r === 0) g.challenge(others[rng(others.length)], g.seq);
-          else if (r === 1) g.pass(others[0], g.seq);
+          if (r === 0) expect(g.challenge(g.challenger!, g.seq).ok).toBe(true);
+          else if (r === 1) expect(g.pass(g.challenger!, g.seq).ok).toBe(true);
           else g.closeWindow(g.seq);
         } else if (g.phase === 'reveal') {
           g.finishReveal(g.seq);

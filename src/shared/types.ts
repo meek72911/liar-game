@@ -82,6 +82,7 @@ export interface GameView {
   turn: string | null;
   lastPlay: { playerId: string; count: number; claimRank: number } | null;
   passes: string[];
+  challenger: string | null; // the one player who may call LIAR right now
   hand: Card[] | null; // only the viewer's own cards
   reveal: RevealInfo | null;
   winner: string | null;

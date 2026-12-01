@@ -44,6 +44,8 @@ export class Game {
   rank = 1;
   lastPlay: { playerId: string; cards: Card[]; claimRank: number } | null = null;
   passes: string[] = [];
+  /** Sequential challenge: the one player who may call LIAR right now. */
+  challenger: string | null = null;
   reveal: RevealInfo | null = null;
   winner: string | null = null;
   endReason: 'emptied' | 'forfeit' | null = null;
@@ -122,6 +124,7 @@ export class Game {
       return OK;
     }
     this.phase = 'challenge';
+    this.challenger = this.nextActiveAfter(pid);
     this.turn = null;
     this.bump({ type: 'play', playerId: pid });
     return OK;
@@ -133,6 +136,7 @@ export class Game {
       return fail('stale', 'Too late. That play was already settled.');
     if (!this.isActive(pid)) return fail('not-in-game', 'You are not in this game.');
     if (pid === this.lastPlay.playerId) return fail('self-challenge', 'You cannot challenge your own play.');
+    if (pid !== this.challenger) return fail('not-your-call', 'It is not your turn to call LIAR.');
     const { playerId: accusedId, cards, claimRank } = this.lastPlay;
     const truthful = cards.every((c) => c.rank === claimRank);
     const collectorId = truthful ? pid : accusedId;
@@ -153,23 +157,35 @@ export class Game {
     if (seq !== this.seq || this.phase !== 'challenge' || !this.lastPlay) return fail('stale', 'That moment has passed.');
     if (!this.isActive(pid)) return fail('not-in-game', 'You are not in this game.');
     if (pid === this.lastPlay.playerId) return fail('self-pass', 'It is your own play.');
-    if (!this.passes.includes(pid)) this.passes.push(pid);
-    this.seq++; // visible change for everyone
-    this.event = null;
-    this.maybeCloseWindowEarly();
+    if (pid !== this.challenger) return fail('not-your-call', 'It is not your turn to call LIAR.');
+    this.passOn('pass-through');
     return OK;
   }
 
-  private maybeCloseWindowEarly() {
-    if (this.phase !== 'challenge' || !this.lastPlay) return;
-    const others = this.order.filter((p) => p !== this.lastPlay!.playerId);
-    if (others.every((p) => this.passes.includes(p))) this.settleUnchallenged('pass-through');
+  /** The current challenger lets it go. The right moves on; if nobody is left, play continues. */
+  private passOn(kind: 'timeout' | 'pass-through') {
+    const lp = this.lastPlay!;
+    if (this.challenger && !this.passes.includes(this.challenger)) this.passes.push(this.challenger);
+    const next = this.challenger ? this.nextActiveAfter(this.challenger) : null;
+    if (!next || next === lp.playerId || this.passes.includes(next)) { this.challenger = null; this.settleUnchallenged(kind); return; }
+    this.challenger = next;
+    this.seq++; // visible change for everyone
+    this.event = null;
   }
 
-  /** Timer path: nobody challenged in time. */
+  /** The challenger's right moved because they left the table. */
+  private maybeCloseWindowEarly(next?: string) {
+    if (this.phase !== 'challenge' || !this.lastPlay) return;
+    if (this.challenger && this.isActive(this.challenger)) return;
+    const n = next && this.isActive(next) ? next : null;
+    if (!n || n === this.lastPlay.playerId || this.passes.includes(n)) { this.challenger = null; this.settleUnchallenged('pass-through'); return; }
+    this.challenger = n;
+  }
+
+  /** Timer path: the current challenger ran out of time, which counts as letting it go. */
   closeWindow(seq: number): Result {
     if (seq !== this.seq || this.phase !== 'challenge') return fail('stale', 'stale timer');
-    this.settleUnchallenged('timeout');
+    this.passOn('timeout');
     return OK;
   }
 
@@ -260,7 +276,7 @@ export class Game {
         this.lastPlay = null;
         this.event = { type: 'removed', playerId: pid };
       } else {
-        this.maybeCloseWindowEarly();
+        this.maybeCloseWindowEarly(next);
       }
     }
     return OK;
@@ -288,6 +304,7 @@ export class Game {
         ? { playerId: this.lastPlay.playerId, count: this.lastPlay.cards.length, claimRank: this.lastPlay.claimRank }
         : null,
       passes: this.passes.slice(),
+      challenger: this.phase === 'challenge' ? this.challenger : null,
       hand: this.isActive(pid) ? sortHand(this.hands[pid]) : null,
       reveal: this.phase === 'reveal' || (this.phase === 'finished' && this.reveal) ? this.reveal : null,
       winner: this.winner,

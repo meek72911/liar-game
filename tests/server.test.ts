@@ -142,19 +142,29 @@ describe('five clients, private hands, full game', () => {
         await Promise.all(cs.map((c) => c.waitFor((s) => s.game!.seq > g.seq)));
       } else if (g.phase === 'challenge') {
         const accused = g.lastPlay!.playerId;
-        const challenger = cs.find((c) => c.playerId !== accused)!;
-        if (rounds % 3 === 0) {
+        const challenger = cs.find((c) => c.playerId === g.challenger)!;
+        if (rounds % 9 === 0) {
           const self = byId.get(accused)!;
           expect(await self.emit('game:challenge', { seq: g.seq, actionId: `s${rounds}` })).toMatchObject({ ok: false, error: 'self-challenge' });
           const [r1, r2] = await Promise.all([
             challenger.emit('game:challenge', { seq: g.seq, actionId: `c${rounds}` }),
-            cs.filter((c) => c.playerId !== accused)[1].emit('game:challenge', { seq: g.seq, actionId: `d${rounds}` }),
+            cs.filter((c) => c.playerId !== accused && c.playerId !== g.challenger)[0].emit('game:challenge', { seq: g.seq, actionId: `d${rounds}` }),
           ]);
-          expect([r1.ok, r2.ok].filter(Boolean).length).toBe(1); // simultaneous: exactly one wins
+          expect([r1.ok, r2.ok].filter(Boolean).length).toBe(1); // only the player whose call it is wins
           await cs[0].waitFor((s) => s.game!.phase === 'reveal');
           const rv = cs[0].g.reveal!;
           expect(rv.cards.length).toBeGreaterThan(0);
         } else {
+          if (rounds % 9 === 4) await cs[0].waitFor((s) => s.game!.seq > g.seq || s.game!.phase !== 'challenge', 3000); // their timer runs out
+          else {
+            // each player in line lets it go, one after another
+            while (cs[0].g.phase === 'challenge') {
+              const cur = cs.find((c) => c.playerId === cs[0].g.challenger)!;
+              const sq = cs[0].g.seq;
+              expect((await cur.emit('game:pass', { seq: sq, actionId: `p${rounds}-${sq}` })).ok).toBe(true);
+              await Promise.all(cs.map((c) => c.waitFor((s) => s.game!.seq > sq)));
+            }
+          }
           await cs[0].waitFor((s) => s.game!.seq > g.seq || s.game!.phase !== 'challenge', 3000);
         }
       } else {

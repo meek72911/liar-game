@@ -28,7 +28,7 @@ const STEPS = [
   { h: 'Get rid of your cards', p: 'Everyone is dealt part of a 52 card deck. The first player to empty their hand wins.' },
   { h: 'Play face down, name the rank', p: 'On your turn, put 1 to 4 cards face down and say they are the required rank. The rank goes up by one every turn: Ace, 2, 3... King, then Ace again.' },
   { h: 'Lying is allowed', p: 'You do not have to hold that rank. Bluff, or tell the truth. Nobody sees your cards.' },
-  { h: 'Call LIAR!', p: 'Think someone lied? Tap LIAR! before the timer ends. The cards flip. If they lied, they pick up the whole pile. If they told the truth, you do.' },
+  { h: 'Call LIAR!', p: 'Only the player after the one who played may call it. Think they lied? Tap LIAR! before your timer ends, or let it go and the right moves to the next player. The cards flip. If they lied, they pick up the whole pile. If they told the truth, you do.' },
   { h: 'Tips', p: 'Four of a kind exists, so if you hold three Kings and someone claims two, they are lying. Keep a straight face.' },
 ];
 
