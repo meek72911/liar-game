@@ -284,6 +284,17 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   const act = async (p: Promise<{ ok: boolean; message?: string }>) => { const r = await p; if (!r.ok && r.message) flash(r.message); };
 
   const lp = game.lastPlay;
+  const iAmAccusedEarly = lp?.playerId === me;
+  useEffect(() => {
+    // Keyboard: L calls LIAR, Enter places the selected cards.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (e.key.toLowerCase() === 'l' && game.phase === 'challenge' && inGame && !iAmAccusedEarly) { api.challenge(); }
+      else if (e.key === 'Enter' && myTurn && sel.length > 0 && (e.target as HTMLElement)?.tagName !== 'BUTTON') { api.play(sel); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
   const iAmAccused = lp?.playerId === me;
   const canChallenge = game.phase === 'challenge' && inGame && !iAmAccused;
   const passed = game.passes.includes(me);
@@ -453,7 +464,7 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
           <FlipCard key={c.id} card={c} flipped={flipped} delay={i * 0.45} size={!reduce && flipped && c.rank !== r.claimRank ? 'wrong' : ''} />
         ))}
       </div>
-      <m.div className={`verdict ${r.truthful ? 'honest' : 'caught'}`} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: flipEnd, duration: reduce ? 0 : 0.35 }}>
+      <m.div aria-live="assertive" className={`verdict ${r.truthful ? 'honest' : 'caught'}`} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: flipEnd, duration: reduce ? 0 : 0.35 }}>
         <strong>{r.truthful ? 'It was the truth.' : 'Caught lying!'}</strong>
         <span>
           {r.collectorId === you ? 'You pick up' : `${nameOf(r.collectorId)} picks up`} {plural(r.pileSize, 'card')}.
