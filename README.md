@@ -11,12 +11,12 @@ You need Node.js 20 or newer.
 
 ```
 npm install
-npm run build
+npm run build      # builds the site (dist/) and the server (dist-server/)
 npm start          # open http://localhost:3001
 ```
 Friends on the same Wi-Fi can open `http://<your-computer-IP>:3001`.
 
-For development with live reload: `npm run dev:server` in one terminal and `npm run dev:client` in another, then open http://localhost:5173.
+For development with live reload: `npm run dev:start` (server) in one terminal and `npm run dev:client` in another, then open http://localhost:5173.
 
 ## Test
 ```
@@ -28,17 +28,13 @@ npm run screenshots # drives 5 real Chrome windows through a full game, saves ./
 ## How the game works
 Read `docs/RULES.md`. House rules (cards per play, time to call LIAR, turn timer, who leads after a challenge, who opens, win condition) are chosen by the host in the lobby.
 
-## Deploy free or cheap
-It is one Node process that serves the built site and the game server together (WebSockets needed). Rooms live in memory, so a restart ends running games.
+## Deploy on Render (free plan works)
+The repo has a `render.yaml`, so Render can set everything up from it.
+1. On render.com choose New, then Blueprint, and pick this GitHub repo. (Or New Web Service with: Build `npm ci --include=dev && npm run build`, Start `npm start`, Health check path `/healthz`.)
+2. Environment: `NODE_VERSION=22` and `TRUST_PROXY=1` are in the blueprint. `PORT` is set by Render automatically. Optional: `ALLOWED_ORIGINS=https://<your-app>.onrender.com` to accept browser connections only from your own site (by default only same-site connections are accepted).
+3. Open the URL Render shows, create a room, share the code or invite link.
 
-1. Push this folder to a Git host (a private repo is fine).
-2. Pick a host that runs a long-lived Node web service with WebSocket support, for example Render, Railway, Fly.io or a small VPS.
-   - Build command: `npm install && npm run build`
-   - Start command: `npm start`
-   - Port: the host's `PORT` variable is read automatically.
-3. Open the URL the host gives you and share the room code.
-
-Notes: free tiers of some hosts put the app to sleep when idle, so the first visit can take about a minute to wake. Use one instance only (rooms are not shared between instances). Check each host's current free-plan limits before relying on it.
+Notes: rooms live in memory, so a restart or redeploy ends running games. The free plan sleeps when idle, so the first visit can take about a minute. Run one instance only. Check Render's current free-plan limits before relying on it. Any host that runs Node 20+ with WebSockets works the same way (`npm run build`, `npm start`, or the included `Dockerfile`).
 
 ## Limits
 - Rooms are in memory: restarting the server ends all games.

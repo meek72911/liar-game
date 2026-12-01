@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: liar-game
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: TRUST_PROXY
+        value: "1"
+      # Optional: lock browser connections to your own site, e.g. https://liar-game.onrender.com
+      # - key: ALLOWED_ORIGINS
+      #   value: https://your-app.onrender.com

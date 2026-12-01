@@ -57,7 +57,7 @@ export function createGameServer(opts: { port?: number; rng?: Rng; staticDir?: s
   app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.rooms.size }));
 
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const staticDir = opts.staticDir ?? path.resolve(here, '../../dist');
+  const staticDir = opts.staticDir ?? [path.resolve(here, '../dist'), path.resolve(here, '../../dist')].find((d) => fs.existsSync(path.join(d, 'index.html'))) ?? path.resolve(here, '../dist');
   if (fs.existsSync(path.join(staticDir, 'index.html'))) {
     app.use('/assets', express.static(path.join(staticDir, 'assets'), { maxAge: '1y', immutable: true }));
     app.use(express.static(staticDir, { maxAge: '5m', index: false }));
