@@ -17,6 +17,9 @@
     "dev:start": "tsx src/server/index.ts"
   },
   "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.0.0",
     "@fontsource-variable/fraunces": "^5.0.0",
     "@fontsource-variable/manrope": "^5.0.0",
     "@types/compression": "^1.8.1",

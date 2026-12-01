@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
-import { useRoom } from './net';
+import { useRoom, getServerUrl, isNativeApp, setServerUrl } from './net';
 import { useOffline } from './useOffline';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
@@ -22,7 +22,7 @@ export function App() {
   const api = (offline.active ? offline : online) as Api;
   const { room } = api;
   const { booting, conn, notice } = online;
-  const [screen, setScreen] = useState<'landing' | 'join' | 'offline'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
+  const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
   useEffect(() => {
     if (room) history.replaceState(null, '', '/');
@@ -30,7 +30,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen('join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l) => { setScreen('landing'); offline.begin(n, b, l); }} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l) => { setScreen('landing'); offline.begin(n, b, l); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -556,3 +556,28 @@ function Confetti() {
 
 // suppress unused warning for SUIT_SYMBOL import in some builds
 void SUIT_SYMBOL;
+
+function ServerSetup({ onBack, onSave }: { onBack: () => void; onSave: () => void }) {
+  const [v, setV] = useState(localStorage.getItem('liar.server') || 'https://');
+  const [err, setErr] = useState('');
+  const go = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^https?:\/\/[^\s/]+\.[^\s/]+/.test(v.trim())) return setErr('Enter the full address, e.g. https://liar.onrender.com');
+    setServerUrl(v);
+    window.location.reload();
+  };
+  return (
+    <main className="panel-screen">
+      <button className="link back" onClick={onBack}>{'\u2190'} Back</button>
+      <h2 className="h2">Game server</h2>
+      <p className="muted">Online play needs the address of the LIAR server (where it was deployed). You only enter it once.</p>
+      <form onSubmit={go} className="form">
+        <label>Server address
+          <input value={v} onChange={(e) => setV(e.target.value)} autoCapitalize="off" autoCorrect="off" inputMode="url" />
+        </label>
+        {err && <p role="alert" className="err">{err}</p>}
+        <button className="btn big" type="submit">Save and continue</button>
+      </form>
+    </main>
+  );
+}

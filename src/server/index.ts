@@ -35,11 +35,13 @@ export function createGameServer(opts: { port?: number; rng?: Rng; staticDir?: s
     maxHttpBufferSize: 10_000,
     pingInterval: 8000,
     pingTimeout: 8000,
-    cors: { origin: false },
+    cors: { origin: ['https://localhost', 'capacitor://localhost'] },
     // Only accept browser connections that come from this site (or non-browser clients with no Origin, e.g. tests).
     allowRequest: (req, cb) => {
       const origin = req.headers.origin;
       if (!origin) return cb(null, true);
+      // The Android app (Capacitor) loads from this fixed local origin.
+      if (origin === 'https://localhost' || origin === 'capacitor://localhost') return cb(null, true);
       const allowed = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
       if (allowed.length) return cb(null, allowed.includes(origin));
       try { cb(null, new URL(origin).host === req.headers.host); } catch { cb(null, false); }
