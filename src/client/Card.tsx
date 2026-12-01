@@ -37,6 +37,45 @@ function Emblem({ rank }: { rank: number }) {
   return <path d="M-11-10H11V2C11 10 5 14 0 17-5 14-11 10-11 2Z" />;
 }
 
+
+const INK = '#1c1208';
+const FACE = '#f1e1bd';
+/** Half-length court portrait drawn around (0,0), about 40 units wide and 46 tall. Pure vector, no images. */
+function Portrait({ rank }: { rank: number }) {
+  const o = { stroke: INK, strokeWidth: 0.5, strokeLinejoin: 'round' as const };
+  const foil = { fill: 'url(#foil)', ...o };
+  const hair = rank === 12 ? '#3a2616' : rank === 11 ? '#5b3a1c' : '#b9b3a5';
+  return (
+    <g>
+      {rank === 12 && <path d="M-8-6C-11-17 11-17 8-6 10 4 10 10 7 15L5 6-5 6-7 15C-10 10-10 4-8-6Z" fill={hair} {...o} />}
+      <path d="M-19 22C-19 11-12 6-7 5L7 5C12 6 19 11 19 22Z" fill="currentColor" {...o} />
+      <path d="M-7 5L0 15 7 5 4 4 0 9-4 4Z" {...foil} />
+      <path d="M-19 22C-19 16-16 12-13 10L-11 22ZM19 22C19 16 16 12 13 10L11 22Z" fill="url(#foil)" opacity=".55" />
+      <circle cx="0" cy="16" r="2.2" {...foil} />
+      <rect x="-3" y="1" width="6" height="6" fill={FACE} {...o} />
+      <ellipse cx="0" cy="-4" rx="7" ry="8.5" fill={FACE} {...o} />
+      <circle cx="-2.8" cy="-5" r=".8" fill={INK} /><circle cx="2.8" cy="-5" r=".8" fill={INK} />
+      <path d="M-2.4 .2Q0 1.6 2.4 .2" fill="none" stroke="#8a2a2a" strokeWidth=".6" strokeLinecap="round" />
+      {rank === 13 && (<g>
+        <path d="M-7.2-3C-8.5 6-3 11 0 11 3 11 8.5 6 7.2-3 5.5 2 3 3 0 3-3 3-5.5 2-7.2-3Z" fill={hair} {...o} />
+        <path d="M-3.4-1.2Q0-.2 3.4-1.2 0 1.2-3.4-1.2Z" fill={hair} />
+        <path d="M-9-10L-10-22-5-17 0-24 5-17 10-22 9-10Z" {...foil} />
+        <circle cx="0" cy="-14" r="1.6" fill="#b3202a" stroke={INK} strokeWidth=".4" /><circle cx="-5" cy="-14.5" r="1" fill="#2f8f6b" /><circle cx="5" cy="-14.5" r="1" fill="#2f8f6b" />
+      </g>)}
+      {rank === 12 && (<g>
+        <path d="M-8-10L-7-18-3.5-14 0-21 3.5-14 7-18 8-10Z" {...foil} />
+        <circle cx="0" cy="-13" r="1.4" fill="#b3202a" stroke={INK} strokeWidth=".4" />
+      </g>)}
+      {rank === 11 && (<g>
+        <path d="M-8-6C-9-13 9-13 8-6L6.5-9C2-12-2-12-6.5-9Z" fill={hair} {...o} />
+        <path d="M-10-10C-9-21 7-21 10-11 4-14-4-14-10-10Z" fill="currentColor" {...o} />
+        <path d="M5-15C13-23 18-14 10-8 13-14 10-17 5-15Z" {...foil} />
+        <path d="M-10-10C-4-13 4-13 10-11" fill="none" stroke="url(#foil)" strokeWidth="1.3" />
+      </g>)}
+    </g>
+  );
+}
+
 export function CardFace({ card }: { card: C }) {
   const red = card.suit === 'H' || card.suit === 'D';
   const label = RANK_LABELS[card.rank - 1];
@@ -59,10 +98,12 @@ export function CardFace({ card }: { card: C }) {
         {!ace && !court && PIPS[card.rank].map(([x, y], i) => <Suit_ key={i} s={card.suit} x={x} y={y} size={20} flip={y > 70} />)}
         {court && (
           <g>
+            <defs><linearGradient id="foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8e8b8" /><stop offset=".35" stopColor="#c9a45c" /><stop offset=".65" stopColor="#8d6c2a" /><stop offset="1" stopColor="#e6c885" /></linearGradient></defs>
             <rect x="26" y="26" width="48" height="88" rx="6" className="panel" />
-                        <g transform="translate(50 39) scale(.85)" className="emb"><Emblem rank={card.rank} /></g>
-            <g transform="translate(50 101) rotate(180) scale(.85)" className="emb"><Emblem rank={card.rank} /></g>
-            <text x="50" y="83" textAnchor="middle" className="bigrk">{label}</text>
+            <g transform="translate(50 48) scale(.88)"><Portrait rank={card.rank} /></g>
+            <g transform="translate(50 92) rotate(180) scale(.88)"><Portrait rank={card.rank} /></g>
+            <path d="M26 70H74" className="split" />
+            <rect x="46" y="66" width="8" height="8" transform="rotate(45 50 70)" fill="url(#foil)" stroke={INK} strokeWidth=".4" />
           </g>
         )}
       </svg>
