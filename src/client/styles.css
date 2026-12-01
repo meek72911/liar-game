@@ -277,3 +277,22 @@ html[data-theme='midnight'] .felt { background: radial-gradient(ellipse at 50% 4
 @keyframes glow { 50% { filter: drop-shadow(0 0 30px rgba(230,200,133,1)); } }
 @keyframes fadein { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .finale.won .trophy { animation: none; } }
+
+/* ---- Underworld: noir crime-poster look (default) ---- */
+html[data-theme='underworld'] { --felt: #17171c; --felt-deep: #07070a; --felt-light: #2b2b33; --gold: #d9ae52; --gold-bright: #f0cf86; --bk1: #8a1620; --bk2: #1c0508; --muted: #a9a9b3; --ivory: #f3ead4; }
+html[data-theme='underworld'] .app { background: radial-gradient(ellipse 80% 45% at 50% -8%, rgba(217,174,82,.22) 0%, transparent 65%), radial-gradient(ellipse 70% 40% at 50% 115%, rgba(179,32,42,.25) 0%, transparent 70%), var(--felt-deep); }
+html[data-theme='underworld'] .app::before { opacity: .38; }
+html[data-theme='underworld'] .app::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 40; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,.65) 100%); }
+html[data-theme='underworld'] .felt { background: radial-gradient(ellipse at 50% 35%, #34343d, var(--felt) 55%, #0c0c10 100%);
+  box-shadow: inset 0 0 0 3px rgba(217,174,82,.7), inset 0 0 0 7px rgba(0,0,0,.6), inset 0 12px 50px rgba(0,0,0,.7), 0 0 0 1px rgba(179,32,42,.7), 0 0 28px -4px rgba(179,32,42,.55), 0 20px 40px -20px #000; }
+html[data-theme='underworld'] .felt::after { opacity: .25; }
+html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0 0 12px rgba(217,174,82,.45); }
+
+/* poster title and bolder controls, every theme */
+.title { text-transform: uppercase; filter: drop-shadow(0 2px 0 #7a1018) drop-shadow(0 5px 0 #3d070c) drop-shadow(0 14px 16px rgba(0,0,0,.7)); }
+.title::after { content: ''; display: block; height: 4px; margin: 10px 0.12em 0 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); opacity: .8; }
+.btn { text-transform: uppercase; letter-spacing: .1em; font-weight: 800; font-size: 15px; }
+.btn.gold { border-radius: 8px; border: 1px solid #fff3cf55; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.btn.ghost { border-radius: 8px; }
+.btn.liar { border-radius: 8px; text-transform: none; }
+.iconbtn { border-radius: 8px; }

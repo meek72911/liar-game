@@ -1,4 +1,4 @@
-const THEMES = ['emerald', 'crimson', 'midnight'] as const;
+const THEMES = ['underworld', 'emerald', 'crimson', 'midnight'] as const;
 const KEY = 'liar-theme';
 let cur = 0;
 function apply() { document.documentElement.dataset.theme = THEMES[cur]; }
