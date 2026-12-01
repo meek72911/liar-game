@@ -8,6 +8,9 @@ export const isNativeApp = () => /^(https|http|capacitor):\/\/localhost/.test(lo
 export const DEFAULT_SERVER_URL = 'https://liar-game-2vuv.onrender.com';
 export const getServerUrl = (): string | undefined =>
   (import.meta as any).env?.VITE_SERVER_URL || (isNativeApp() ? localStorage.getItem('liar.server') || DEFAULT_SERVER_URL : undefined);
+// Invite links must point at the web game, never at the app's own https://localhost origin.
+export const inviteLink = (code: string, native: boolean, server: string | undefined, origin: string): string =>
+  `${native ? (server || DEFAULT_SERVER_URL) : origin}/?join=${code}`;
 export const setServerUrl = (u: string) => localStorage.setItem('liar.server', u.trim().replace(/\/+$/, ''));
 interface Session { code: string; playerId: string; token: string }
 type Reply = { ok: true; [k: string]: any } | { ok: false; error: string; message: string };

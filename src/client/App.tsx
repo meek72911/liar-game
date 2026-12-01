@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
-import { useRoom, getServerUrl, isNativeApp, setServerUrl } from './net';
+import { useRoom, getServerUrl, inviteLink, isNativeApp, setServerUrl } from './net';
 import { useOffline } from './useOffline';
 import { PRESETS, presetById, PresetId } from '../shared/presets';
 import { setSound, sfx, soundOn } from './sound';
@@ -202,7 +202,7 @@ function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name:
 
 function Lobby({ api, room }: { api: Api; room: RoomView }) {
   const isHost = room.hostId === room.you;
-  const link = `${location.origin}/?join=${room.code}`;
+  const link = inviteLink(room.code, isNativeApp(), getServerUrl(), location.origin);
   const [copied, setCopied] = useState('');
   const [err, setErr] = useState('');
   const copy = async (text: string, what: string) => {
