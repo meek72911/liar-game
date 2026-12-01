@@ -296,3 +296,15 @@ html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0
 .btn.ghost { border-radius: 8px; }
 .btn.liar { border-radius: 8px; text-transform: none; }
 .iconbtn { border-radius: 8px; }
+
+/* reveal drama: spotlight, impact flash, screen shake */
+.reveal::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse 60% 45% at 50% 38%, rgba(255,236,190,.20), transparent 70%), radial-gradient(ellipse at 50% 50%, transparent 35%, rgba(0,0,0,.6) 100%); animation: spot .7s ease-out both; }
+.reveal::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #fff; opacity: 0; animation: flash .45s ease-out .1s both; }
+.reveal { animation: shake .5s cubic-bezier(.36,.07,.19,.97) .15s both; }
+.reveal .verdict.caught { text-shadow: 0 0 18px rgba(179,32,42,.9); }
+.reveal .verdict.honest { text-shadow: 0 0 18px rgba(240,207,134,.7); }
+@keyframes spot { from { opacity: 0; transform: scale(1.3); } }
+@keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
+@keyframes shake { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); } 30%, 50%, 70% { transform: translate(-7px, 3px); } 40%, 60% { transform: translate(7px, -3px); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .reveal, .reveal::before, .reveal::after { animation: none; } }

@@ -446,6 +446,7 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
   const reduce = useReducedMotion();
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
   const [flipped, setFlipped] = useState(!!reduce);
+  useEffect(() => { if (!reduce) try { navigator.vibrate?.([60, 40, 120]); } catch { /* unsupported */ } }, []);
   useEffect(() => {
     if (reduce) return;
     const t = setTimeout(() => setFlipped(true), 1300);
@@ -456,7 +457,7 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
   const fade = { duration: reduce ? 0 : 0.25 };
   const you = room.you;
   return (
-    <m.div className="reveal" ref={(el) => el?.focus()} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} role="dialog" aria-label="Challenge reveal">
+    <m.div className={`reveal ${r.truthful ? 'truth' : 'lie'}`} ref={(el) => el?.focus()} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} role="dialog" aria-label="Challenge reveal">
       <m.div className="liar-stamp" initial={reduce ? false : { scale: 3.2, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 18 }}>
         LIAR!
       </m.div>
