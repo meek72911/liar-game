@@ -30,6 +30,7 @@ export function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
   settings = { ...settings, [k]: v }; persist(); emit();
 }
 export function bump(delta: Partial<Stats>) {
+  if (ctx.hot) return;
   const n = { ...stats };
   for (const k of Object.keys(delta) as (keyof Stats)[]) n[k] += delta[k] ?? 0;
   stats = n; persist(); emit();
@@ -44,7 +45,7 @@ export const getStats = () => stats;
 export const useMeta = () => useSyncExternalStore(subscribe, () => meta);
 const persistMeta = () => { try { localStorage.setItem(MK, JSON.stringify(meta)); } catch { /* storage blocked */ } };
 
-export interface GameCtx { level?: string; preset?: string; daily?: boolean }
+export interface GameCtx { level?: string; preset?: string; daily?: boolean; hot?: boolean }
 let ctx: GameCtx = {};
 export const setGameCtx = (c: GameCtx) => { ctx = c; };
 export const todayKey = (d = new Date()) => d.toLocaleDateString('en-CA');
@@ -72,7 +73,9 @@ function evalAchievements() {
   }
 }
 
+export const isHot = () => !!ctx.hot;
 export function recordGame(won: boolean) {
+  if (ctx.hot) return; // pass-and-play does not count toward one person's stats
   if (won && ctx.level === 'hard') meta = { ...meta, ach: { ...meta.ach, __hardwin: '1' } };
   if (ctx.daily) {
     const key = todayKey();

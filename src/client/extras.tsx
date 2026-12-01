@@ -129,3 +129,42 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
   );
 }
+
+export function HotseatSetup({ onBack, onStart }: { onBack: () => void; onStart: (names: string[]) => void }) {
+  const [n, setN] = useState(3);
+  const [names, setNames] = useState(['', '', '', '', '']);
+  const go = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const list = names.slice(0, n).map((x, i) => x.trim() || `Player ${i + 1}`);
+    if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) return;
+    onStart(list);
+  };
+  return (
+    <main className="panel-screen">
+      <button className="link back" onClick={onBack}>{'\u2190'} Back</button>
+      <h2 className="h2">Pass and play</h2>
+      <p className="muted">One phone, 3 to 5 people. The screen is hidden between turns so nobody sees your cards.</p>
+      <form onSubmit={go} className="form">
+        <div className="opt"><span className="optl">Players</span>
+          <div className="chips">{[3, 4, 5].map((k) => <button type="button" key={k} className={`chip ${n === k ? 'on' : ''}`} aria-pressed={n === k} onClick={() => setN(k)}>{k}</button>)}</div>
+        </div>
+        {Array.from({ length: n }, (_, i) => (
+          <label key={i}>Player {i + 1}
+            <input value={names[i]} maxLength={16} placeholder={`Player ${i + 1}`} onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))} />
+          </label>
+        ))}
+        <button className="btn gold big">Deal</button>
+      </form>
+    </main>
+  );
+}
+
+export function HandOff({ name, onReady }: { name: string; onReady: () => void }) {
+  return (
+    <main className="panel-screen handoff" role="dialog" aria-label={`Pass the phone to ${name}`}>
+      <p className="muted">Pass the phone to</p>
+      <h2 className="h2 big-name">{name}</h2>
+      <button className="btn gold big" onClick={onReady} autoFocus>I am {name}. Show my cards</button>
+    </main>
+  );
+}

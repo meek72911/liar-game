@@ -109,6 +109,8 @@ export interface RoomView {
   deadlineIn: number | null; // ms until the current timer fires
   /** Latest table talk: a bot taunt (offline) or an emote (online). n changes with every new one. */
   say?: { from: string; text: string; n: number };
+  /** Pass-and-play only: name of the person who must take the device before the table is shown. */
+  cover?: string;
   serverNow: number;
 }
 

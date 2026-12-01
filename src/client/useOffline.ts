@@ -37,6 +37,8 @@ export function useOffline() {
     challenge: async () => eng.current?.challenge() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     pass: async () => eng.current?.pass() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     emote: async (id: string) => eng.current?.emote(id) ?? { ok: false as const, error: 'no-game', message: 'No game.' },
+    begin2: (names: string[]) => { eng.current?.destroy(); setGameCtx({ hot: true }); eng.current = new OfflineRoom({ name: names[0], bots: 2, level: 'easy', preset: 'quick', hotseat: names, onChange }); },
+    ready: () => eng.current?.ready(),
     rematch: async () => { eng.current?.rematch(); return { ok: true as const }; },
     leave: async () => { setGameCtx({}); eng.current?.destroy(); eng.current = null; setRoom(null); },
   };

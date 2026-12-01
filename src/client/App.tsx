@@ -5,7 +5,7 @@ import { useOffline } from './useOffline';
 import { PRESETS, presetById, PresetId } from '../shared/presets';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
-import { DailyButton, SettingsSheet, SheetId, StatsSheet, StatsStrip, Toasts, Tutorial } from './extras';
+import { DailyButton, HandOff, HotseatSetup, SettingsSheet, SheetId, StatsSheet, StatsStrip, Toasts, Tutorial } from './extras';
 import { bump, getSettings, haptic, recordGame, setSetting, takeToasts, useMeta } from './store';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
@@ -31,7 +31,7 @@ export function App() {
   const [toasts, setToasts] = useState<string[]>([]);
   useEffect(() => { const t = takeToasts(); if (t.length) { setToasts(t); sfx('achieve'); } }, [meta]);
   const closeSheet = () => { setSetting('tutorialSeen', true); setSheet(null); };
-  const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
+  const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server' | 'hotseat'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
   useEffect(() => {
     if (room) history.replaceState(null, '', '/');
@@ -39,7 +39,8 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onDaily={() => offline.begin(localStorage.getItem('liar.name') || 'You', 3, 'normal', 'quick', true)} onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onHot={() => setScreen('hotseat')} onDaily={() => offline.begin(localStorage.getItem('liar.name') || 'You', 3, 'normal', 'quick', true)} onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'hotseat' ? <HotseatSetup onBack={() => setScreen('landing')} onStart={(names) => { setScreen('landing'); offline.begin2(names); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (room.cover) body = <HandOff name={room.cover} onReady={() => offline.ready()} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -65,7 +66,7 @@ function Splash({ text }: { text: string }) {
 
 // ---- Screen 1: landing ------------------------------------------------------
 
-function Landing({ onPlay, onOffline, onDaily, onSheet, notice }: { onDaily: () => void; onPlay: () => void; onOffline: () => void; onSheet: (s: SheetId) => void; notice: string | null }) {
+function Landing({ onHot, onPlay, onOffline, onDaily, onSheet, notice }: { onHot: () => void; onDaily: () => void; onPlay: () => void; onOffline: () => void; onSheet: (s: SheetId) => void; notice: string | null }) {
   const reduce = useReducedMotion();
   const fan: Card[] = [
     { id: 'AS', rank: 1, suit: 'S' }, { id: 'KH', rank: 13, suit: 'H' }, { id: 'QD', rank: 12, suit: 'D' }, { id: 'JC', rank: 11, suit: 'C' }, { id: '10H', rank: 10, suit: 'H' },
@@ -93,6 +94,7 @@ function Landing({ onPlay, onOffline, onDaily, onSheet, notice }: { onDaily: () 
       <button className="btn gold big" onClick={onPlay}>Play with friends</button>
       <button className="btn ghost big" onClick={onOffline}>Play offline vs bots</button>
       <DailyButton onPlay={onDaily} />
+      <button className="btn ghost big" onClick={onHot}>Pass and play (one phone)</button>
       <div className="landing-tools">
         <StatsStrip onOpen={() => onSheet('stats')} />
         <button className="iconbtn" aria-label="How to play" onClick={() => onSheet('help')}>?</button>
@@ -273,6 +275,7 @@ function Rules({ room, api, isHost }: { room: RoomView; api: Api; isHost: boolea
       <Opt label="Cards per play">{[1, 2, 3, 4].map((n) => chip(c.maxCardsPerPlay === n, `up to ${n}`, () => set({ maxCardsPerPlay: n })))}</Opt>
       <Opt label="Time to call LIAR">{[5, 8, 12].map((s) => chip(c.challengeWindowMs === s * 1000, `${s}s`, () => set({ challengeWindowMs: s * 1000 })))}</Opt>
       <Opt label="Turn timer">{[[0, 'off'], [30, '30s'], [45, '45s'], [90, '90s']].map(([s, t]) => chip(c.turnTimerMs === (s as number) * 1000, t as string, () => set({ turnTimerMs: (s as number) * 1000 })))}</Opt>
+      <Opt label="Mode">{PRESETS.map((p) => chip(Object.entries(p.config).every(([k, v]) => (c as any)[k] === v), p.label, () => set(p.config)))}</Opt>
       <Opt label="After a challenge">{chip(c.afterChallenge === 'nextSeat', 'next seat', () => set({ afterChallenge: 'nextSeat' }))}{chip(c.afterChallenge === 'loserLeads', 'loser leads', () => set({ afterChallenge: 'loserLeads' }))}</Opt>
       <Opt label="Who opens">{chip(c.firstPlayer === 'aceOfSpades', 'Ace of Spades', () => set({ firstPlayer: 'aceOfSpades' }))}{chip(c.firstPlayer === 'random', 'random', () => set({ firstPlayer: 'random' }))}</Opt>
       <Opt label="Win when">{chip(c.winCondition === 'surviveChallenge', 'last play survives', () => set({ winCondition: 'surviveChallenge' }))}{chip(c.winCondition === 'immediate', 'hand empty', () => set({ winCondition: 'immediate' }))}</Opt>
@@ -546,6 +549,21 @@ function PileStack({ count, lastCount, fresh }: { count: number; lastCount: numb
 
 // ---- Screen 5: challenge reveal --------------------------------------------
 
+function recap(r: NonNullable<GameView['reveal']>, you: string, nameOf: (id: string) => string): string {
+  const n = r.cards.length;
+  const wrong = r.cards.filter((c) => c.rank !== r.claimRank);
+  const names = wrong.map((c) => `${RANK_LABELS[c.rank - 1]}${SUIT_SYMBOL[c.suit]}`).join(', ');
+  const who = (id: string) => (id === you ? 'You' : nameOf(id));
+  if (!r.truthful) {
+    if (r.accusedId === you) return `You said ${plural(n, 'card')} of ${rankPlural(r.claimRank)}, but ${wrong.length === 1 ? 'one was' : `${wrong.length} were`} ${names}. ${nameOf(r.challengerId)} was right.`;
+    if (r.challengerId === you) return `Good call. ${wrong.length} of ${n} cards were not ${rankPlural(r.claimRank)} (${names}).`;
+    return `${who(r.accusedId)} lied: ${names} ${wrong.length === 1 ? 'was' : 'were'} not ${rankPlural(r.claimRank)}.`;
+  }
+  if (r.challengerId === you) return `Bad call. Every card really was ${rankPlural(r.claimRank)}.`;
+  if (r.accusedId === you) return `Honest play. ${nameOf(r.challengerId)} guessed wrong.`;
+  return `${who(r.accusedId)} told the truth. ${who(r.challengerId)} picks up the pile.`;
+}
+
 function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
   const r = game.reveal!;
   const reduce = useReducedMotion();
@@ -581,6 +599,7 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
           <FlipCard key={c.id} card={c} flipped={flipped} delay={i * 0.45} size={!reduce && flipped && c.rank !== r.claimRank ? 'wrong' : ''} />
         ))}
       </div>
+      <p className="recap">{recap(r, you, nameOf)}</p>
       <m.div aria-live="assertive" className={`verdict ${r.truthful ? 'honest' : 'caught'}`} initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: flipEnd, duration: reduce ? 0 : 0.35 }}>
         <strong>{r.truthful ? 'It was the truth.' : 'Caught lying!'}</strong>
         <span>
