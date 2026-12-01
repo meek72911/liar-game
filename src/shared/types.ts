@@ -23,6 +23,8 @@ export interface RuleConfig {
   disconnectGraceMs: number;
   /** How long the challenge reveal is shown before play resumes. */
   revealMs: number;
+  /** Free claim: the player names any rank each turn instead of the rank rising by one. */
+  freeClaim: boolean;
 }
 
 export const DEFAULT_RULES: RuleConfig = {
@@ -34,6 +36,7 @@ export const DEFAULT_RULES: RuleConfig = {
   winCondition: 'surviveChallenge',
   disconnectGraceMs: 60000,
   revealMs: 5500,
+  freeClaim: false,
 };
 
 export function sanitizeRules(input: Partial<RuleConfig> | undefined): RuleConfig {
@@ -46,6 +49,7 @@ export function sanitizeRules(input: Partial<RuleConfig> | undefined): RuleConfi
   r.turnTimerMs = input.turnTimerMs === 0 ? 0 : num(input.turnTimerMs, 500, 180000, r.turnTimerMs);
   r.disconnectGraceMs = num(input.disconnectGraceMs, 300, 600000, r.disconnectGraceMs);
   r.revealMs = num(input.revealMs, 50, 15000, r.revealMs);
+  if (typeof input.freeClaim === 'boolean') r.freeClaim = input.freeClaim;
   if (input.afterChallenge === 'nextSeat' || input.afterChallenge === 'loserLeads') r.afterChallenge = input.afterChallenge;
   if (input.firstPlayer === 'aceOfSpades' || input.firstPlayer === 'random' || input.firstPlayer === 'host')
     r.firstPlayer = input.firstPlayer;

@@ -3,7 +3,7 @@ import type { Card, GameView } from './types';
 import type { Rng } from './engine';
 
 export type Level = 'easy' | 'normal' | 'hard';
-export type Move = { kind: 'play'; cardIds: string[] } | { kind: 'challenge' } | { kind: 'pass' };
+export type Move = { kind: 'play'; cardIds: string[]; claimRank?: number } | { kind: 'challenge' } | { kind: 'pass' };
 
 const roll = (rng: Rng, pct: number) => rng(100) < pct;
 
@@ -42,7 +42,33 @@ function junkFirst(cards: Card[], hand: Card[], rng: Rng): Card[] {
 }
 
 /** Choose cards to play on our turn. Always legal. */
+/** Free claim: any rank may be named. Tell the truth about the biggest group, or throw junk and name a rank we do not hold. */
+function decideFreePlay(view: GameView, level: Level, rng: Rng, mind: Mind): Move {
+  const hand = view.hand ?? [];
+  const max = Math.max(1, view.config.maxCardsPerPlay);
+  const held = (r: number) => hand.filter((c) => c.rank === r).length;
+  let best = hand[0].rank;
+  for (const c of hand) if (held(c.rank) > held(best) || (held(c.rank) === held(best) && rng(2) === 0)) best = c.rank;
+  const honest = hand.filter((c) => c.rank === best);
+  const goingOut = hand.length <= max && honest.length === hand.length;
+  const bluffPct = Math.max(0, (level === 'easy' ? 20 : level === 'normal' ? 35 : 40) + (mind.traits?.bluff ?? 0));
+  const honestMove = (): Move => {
+    let n = Math.min(honest.length, max);
+    if (level === 'easy' && n > 1 && roll(rng, 50)) n = 1 + rng(n);
+    return { kind: 'play', cardIds: honest.slice(0, n).map((c) => c.id), claimRank: best };
+  };
+  if (goingOut || !roll(rng, bluffPct)) return honestMove();
+  const n = level !== 'easy' && hand.length > 9 && max > 1 && roll(rng, 30) ? 2 : 1;
+  const pick = junkFirst(hand.filter((c) => c.rank !== best || honest.length === hand.length), hand, rng).slice(0, n);
+  const used = new Set(pick.map((c) => c.rank));
+  const ranks = Array.from({ length: 13 }, (_, i) => i + 1).filter((r) => !used.has(r));
+  const unheld = ranks.filter((r) => held(r) === 0);
+  const pool = unheld.length ? unheld : ranks;
+  return { kind: 'play', cardIds: pick.map((c) => c.id), claimRank: pool[rng(pool.length)] };
+}
+
 export function decidePlay(view: GameView, level: Level, rng: Rng, mind: Mind = {}): Move {
+  if (view.config.freeClaim && (view.hand?.length ?? 0) > 0) return decideFreePlay(view, level, rng, mind);
   const hand = view.hand ?? [];
   const max = Math.max(1, view.config.maxCardsPerPlay);
   const honest = hand.filter((c) => c.rank === view.rank);

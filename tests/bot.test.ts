@@ -102,3 +102,33 @@ describe('hard bot memory', () => {
     for (const p of Object.values(PERSONAS)) for (const l of Object.values(p.lines)) expect(l.length).toBeGreaterThan(0);
   });
 });
+
+describe('free claim bots', () => {
+  it('always play legal cards with a valid claim, both levels, and games finish', () => {
+    for (const level of ['easy', 'normal', 'hard'] as const) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const rng = seeded(seed * 31);
+        const g = new Game(['a', 'b', 'c', 'd'], { ...DEFAULT_RULES, freeClaim: true, winCondition: 'immediate', firstPlayer: 'random' }, rng);
+        let lies = 0, plays = 0;
+        for (let step = 0; step < 20000 && g.phase !== 'finished'; step++) {
+          if (g.phase === 'turn') {
+            const t = g.turn!;
+            const m = decidePlay(g.view(t), level, rng);
+            expect(m.kind).toBe('play');
+            if (m.kind === 'play') {
+              expect(m.claimRank).toBeGreaterThanOrEqual(1); expect(m.claimRank).toBeLessThanOrEqual(13);
+              expect(g.play(t, m.cardIds, g.seq, m.claimRank).ok).toBe(true);
+              plays++; if (g.lastPlay!.cards.some((c) => c.rank !== g.lastPlay!.claimRank)) lies++;
+            }
+          } else if (g.phase === 'challenge') {
+            const p = g.challenger!;
+            const m = decideChallenge(g.view(p), level, rng, p);
+            expect((m.kind === 'challenge' ? g.challenge(p, g.seq) : g.pass(p, g.seq)).ok).toBe(true);
+          } else g.finishReveal(g.seq);
+          expect(g.totalCards()).toBe(52);
+        }
+        expect(g.phase).toBe('finished');
+      }
+    }
+  });
+});

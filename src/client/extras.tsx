@@ -29,6 +29,7 @@ const STEPS = [
   { h: 'Play face down, name the rank', p: 'On your turn, put 1 to 4 cards face down and say they are the required rank. The rank goes up by one every turn: Ace, 2, 3... King, then Ace again.' },
   { h: 'Lying is allowed', p: 'You do not have to hold that rank. Bluff, or tell the truth. Nobody sees your cards.' },
   { h: 'Call LIAR!', p: 'Only the player after the one who played may call it. Think they lied? Tap LIAR! before your timer ends, or let it go and the right moves to the next player. The cards flip. If they lied, they pick up the whole pile. If they told the truth, you do.' },
+  { h: 'Free claim (optional rule)', p: 'When the host turns on Free claim, you pick any 1 to 4 cards and say any rank you like each turn, for example two 4s called as two 6s. The rank does not have to rise. A call checks the cards against the rank you said.' },
   { h: 'Tips', p: 'Four of a kind exists, so if you hold three Kings and someone claims two, they are lying. Keep a straight face.' },
 ];
 
@@ -130,14 +131,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function HotseatSetup({ onBack, onStart }: { onBack: () => void; onStart: (names: string[]) => void }) {
+export function HotseatSetup({ onBack, onStart }: { onBack: () => void; onStart: (names: string[], freeClaim: boolean) => void }) {
   const [n, setN] = useState(3);
+  const [free, setFree] = useState(false);
   const [names, setNames] = useState(['', '', '', '', '']);
   const go = (ev: React.FormEvent) => {
     ev.preventDefault();
     const list = names.slice(0, n).map((x, i) => x.trim() || `Player ${i + 1}`);
     if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) return;
-    onStart(list);
+    onStart(list, free);
   };
   return (
     <main className="panel-screen">
@@ -147,6 +149,9 @@ export function HotseatSetup({ onBack, onStart }: { onBack: () => void; onStart:
       <form onSubmit={go} className="form">
         <div className="opt"><span className="optl">Players</span>
           <div className="chips">{[3, 4, 5].map((k) => <button type="button" key={k} className={`chip ${n === k ? 'on' : ''}`} aria-pressed={n === k} onClick={() => setN(k)}>{k}</button>)}</div>
+        </div>
+        <div className="opt"><span className="optl">Claims</span>
+          <div className="chips">{[[false, 'rank rises'], [true, 'free claim']].map(([v, t]) => <button type="button" key={String(t)} className={`chip ${free === v ? 'on' : ''}`} aria-pressed={free === v} onClick={() => setFree(v as boolean)}>{t as string}</button>)}</div>
         </div>
         {Array.from({ length: n }, (_, i) => (
           <label key={i}>Player {i + 1}

@@ -372,3 +372,73 @@ describe('simulation', () => {
     }
   });
 });
+
+describe('free claim', () => {
+  const free = (n = 3, seed = 1) => mk(n, seed, { freeClaim: true });
+  it('default is off and a claim rank is ignored', () => {
+    const g = mk(3);
+    const t = g.turn!;
+    g.play(t, [g.hands[t][0].id], g.seq, 9);
+    expect(g.lastPlay!.claimRank).toBe(1);
+  });
+  it('needs a valid rank', () => {
+    const g = free();
+    const t = g.turn!; const c = g.hands[t][0].id;
+    expect(g.play(t, [c], g.seq)).toMatchObject({ ok: false, error: 'bad-rank' });
+    expect(g.play(t, [c], g.seq, 0)).toMatchObject({ ok: false, error: 'bad-rank' });
+    expect(g.play(t, [c], g.seq, 14)).toMatchObject({ ok: false, error: 'bad-rank' });
+    expect(g.play(t, [c], g.seq, 2.5)).toMatchObject({ ok: false, error: 'bad-rank' });
+    expect(g.phase).toBe('turn');
+  });
+  it('two 4s called as two 6s is a lie; the same cards called as 4s are true', () => {
+    for (const [claim, truthful] of [[6, false], [4, true]] as const) {
+      const g = free();
+      rig(g, 'p1', ['4S', '4H', 'KD']);
+      expect(g.play('p1', ['4S', '4H'], g.seq, claim).ok).toBe(true);
+      expect(g.lastPlay!.claimRank).toBe(claim);
+      expect(g.challenge(g.challenger!, g.seq).ok).toBe(true);
+      expect(g.reveal).toMatchObject({ truthful, claimRank: claim, collectorId: truthful ? g.reveal!.challengerId : 'p1' });
+      expect(g.totalCards()).toBe(52);
+    }
+  });
+  it('the next claim is free: it need not rise, and the same rank can repeat', () => {
+    const g = free();
+    rig(g, 'p1', ['4S']);
+    g.play('p1', ['4S'], g.seq, 4);
+    while (g.phase === 'challenge') g.pass(g.challenger!, g.seq);
+    const t = g.turn!;
+    const c = g.hands[t][0].id;
+    expect(g.play(t, [c], g.seq, 4).ok).toBe(true);
+    expect(g.lastPlay!.claimRank).toBe(4);
+  });
+  it('sequential challenge still applies', () => {
+    const g = free(4);
+    const t = g.turn!; g.play(t, [g.hands[t][0].id], g.seq, 7);
+    const other = g.order.find((p) => p !== t && p !== g.challenger)!;
+    expect(g.challenge(other, g.seq)).toMatchObject({ ok: false, error: 'not-your-call' });
+  });
+  it('turn timeout claims the card it plays honestly', () => {
+    const g = free();
+    const t = g.turn!;
+    expect(g.autoPlay(g.seq).ok).toBe(true);
+    const lp = g.lastPlay!;
+    expect(lp.cards.every((c) => c.rank === lp.claimRank)).toBe(true);
+    expect(t).toBe(lp.playerId);
+  });
+  it('random free-claim games always finish with 52 cards', () => {
+    for (let i = 0; i < 300; i++) {
+      const rng = seeded(7000 + i);
+      const g = new Game(ids(3 + (i % 3)), { ...DEFAULT_RULES, freeClaim: true }, rng);
+      let steps = 0;
+      while (g.phase !== 'finished' && steps++ < 20000) {
+        if (g.phase === 'turn') {
+          const p = g.turn!; const h = g.hands[p];
+          expect(g.play(p, h.slice(0, 1 + rng(Math.min(4, h.length))).map((c) => c.id), g.seq, 1 + rng(13)).ok).toBe(true);
+        } else if (g.phase === 'challenge') { if (rng(3) === 0) g.challenge(g.challenger!, g.seq); else g.pass(g.challenger!, g.seq); }
+        else g.finishReveal(g.seq);
+        expect(g.totalCards()).toBe(52);
+      }
+      expect(g.phase).toBe('finished');
+    }
+  });
+});

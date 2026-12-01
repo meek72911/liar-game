@@ -21,3 +21,17 @@ describe('pass and play', () => {
     expect(guard).toBeLessThan(3000);
   });
 });
+
+describe('free claim, offline', () => {
+  it('bots and hot-seat games play with free claim and the human must name a rank', () => {
+    let v: RoomView | null = null;
+    const r: any = new OfflineRoom({ name: 'A', bots: 2, level: 'normal', hotseat: ['Ann', 'Bo', 'Cy'], config: { freeClaim: true }, onChange: (x) => { v = x; } });
+    v = r.view();
+    expect(v!.config.freeClaim).toBe(true);
+    r.ready(); v = r.view();
+    const hand = v!.game!.hand!;
+    expect(r.play([hand[0].id]).ok).toBe(false); // no rank named
+    expect(r.play([hand[0].id], 6).ok).toBe(true);
+    expect(r.game.lastPlay.claimRank).toBe(6);
+  });
+});

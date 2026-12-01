@@ -95,7 +95,7 @@ export class Game {
 
   // ---- actions -------------------------------------------------------------
 
-  play(pid: string, cardIds: string[], seq: number): Result {
+  play(pid: string, cardIds: string[], seq: number, claimRank?: number): Result {
     if (this.phase === 'finished') return fail('finished', 'The game is over.');
     if (seq !== this.seq) return fail('stale', 'That moment has passed.');
     if (this.phase !== 'turn') return fail('wrong-phase', 'You cannot play right now.');
@@ -111,9 +111,14 @@ export class Game {
       if (!c) return fail('not-in-hand', 'You do not hold that card.');
       cards.push(c);
     }
+    let claim = this.rank;
+    if (this.config.freeClaim) {
+      if (typeof claimRank !== 'number' || !Number.isInteger(claimRank) || claimRank < 1 || claimRank > 13) return fail('bad-rank', 'Pick the rank you are claiming.');
+      claim = claimRank;
+    }
     this.hands[pid] = hand.filter((h) => !cardIds.includes(h.id));
     this.pile.push(...cards);
-    this.lastPlay = { playerId: pid, cards, claimRank: this.rank };
+    this.lastPlay = { playerId: pid, cards, claimRank: claim };
     this.passes = [];
     if (this.hands[pid].length === 0 && this.config.winCondition === 'immediate') {
       this.winner = pid;
@@ -234,7 +239,7 @@ export class Game {
     const pid = this.turn;
     const hand = this.hands[pid];
     const pick = hand.find((c) => c.rank === this.rank) ?? hand[0];
-    const res = this.play(pid, [pick.id], seq);
+    const res = this.play(pid, [pick.id], seq, pick.rank); // free claim: an honest claim of that card
     if (res.ok) this.event = { type: 'timeout', playerId: pid, detail: 'auto-played' };
     return res;
   }

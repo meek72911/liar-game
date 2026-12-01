@@ -208,7 +208,7 @@ export class Room {
     return false;
   }
 
-  act(playerId: string, kind: 'play' | 'challenge' | 'pass', payload: { cardIds?: unknown; seq?: unknown; actionId?: unknown }): Reply {
+  act(playerId: string, kind: 'play' | 'challenge' | 'pass', payload: { cardIds?: unknown; seq?: unknown; actionId?: unknown; claimRank?: unknown }): Reply {
     const p = this.find(playerId);
     if (!p || p.out) return err('not-in-game', 'You are not in this game.');
     if (this.status !== 'playing' || !this.game) return err('no-game', 'There is no game running.');
@@ -218,7 +218,7 @@ export class Room {
     if (kind === 'play') {
       const ids = Array.isArray(payload.cardIds) && payload.cardIds.length <= 4 && payload.cardIds.every((x) => typeof x === 'string') ? (payload.cardIds as string[]) : null;
       if (!ids) return err('bad-request', 'Bad request.');
-      res = this.game.play(playerId, ids, payload.seq);
+      res = this.game.play(playerId, ids, payload.seq, typeof payload.claimRank === 'number' ? payload.claimRank : undefined);
     } else if (kind === 'challenge') {
       res = this.game.challenge(playerId, payload.seq);
     } else {

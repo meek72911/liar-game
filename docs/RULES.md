@@ -9,8 +9,11 @@
 | After a challenge | next seat after the accused / loser leads | next seat |
 | Who opens | holder of Ace of Spades / random | Ace of Spades |
 | Win when | last play survives / hand empty | last play survives |
+| Claims | rank rises each turn / free claim | rank rises |
 
 Fixed: one 52-card deck, 3-5 players, dealt round-robin (3p: 18/17/17, 4p: 13 each, 5p: 11/11/10/10/10). First required rank is Ace; rank advances A,2..K,A after every resolved play. Nobody can challenge their own play.
+
+**Free claim** (optional, per room, offline and pass-and-play too): the player picks 1 to 4 cards AND names any rank, freely each turn (for example two 4s called as two 6s). The rank does not have to rise. A challenge compares the cards with the rank that was named. The sequential challenge rule and everything else are unchanged. A turn timeout auto-plays one card and honestly claims its own rank. Plays without a valid rank (1 to 13) are rejected with 'bad-rank'.
 
 ## State machine
 `lobby -> turn -> challenge -> (turn | reveal -> turn) ... -> finished -> (rematch) lobby`

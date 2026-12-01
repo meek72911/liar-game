@@ -39,7 +39,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onHot={() => setScreen('hotseat')} onDaily={() => offline.begin(localStorage.getItem('liar.name') || 'You', 3, 'normal', 'quick', true)} onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'hotseat' ? <HotseatSetup onBack={() => setScreen('landing')} onStart={(names) => { setScreen('landing'); offline.begin2(names); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onHot={() => setScreen('hotseat')} onDaily={() => offline.begin(localStorage.getItem('liar.name') || 'You', 3, 'normal', 'quick', true)} onSheet={setSheet} onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p, f) => { setScreen('landing'); offline.begin(n, b, l, p, false, f); }} /> : screen === 'hotseat' ? <HotseatSetup onBack={() => setScreen('landing')} onStart={(names, free) => { setScreen('landing'); offline.begin2(names, free); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.cover) body = <HandOff name={room.cover} onReady={() => offline.ready()} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
@@ -109,7 +109,7 @@ function Landing({ onHot, onPlay, onOffline, onDaily, onSheet, notice }: { onHot
         <summary>How it works</summary>
         <ol>
           <li>Everyone gets cards. Whoever holds the Ace of Spades starts.</li>
-          <li>On your turn, place 1 to 4 cards face down and say they match the called rank. Aces first, then 2, 3 and on to King.</li>
+          <li>On your turn, place 1 to 4 cards face down and say they match the called rank. Aces first, then 2, 3 and on to King. (With the Free claim rule you name any rank you like.)</li>
           <li>Tell the truth or bluff. Only the next player may shout <b>LIAR!</b> If they let it go, the right passes to the one after.</li>
           <li>Caught bluffing? You pick up the whole pile. Called wrongly? They do.</li>
           <li>First to empty their hand, and survive the last challenge, wins.</li>
@@ -162,7 +162,8 @@ function Enter({ api, onBack }: { api: Api; onBack: () => void }) {
   );
 }
 
-function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal' | 'hard', preset: PresetId) => void }) {
+function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal' | 'hard', preset: PresetId, freeClaim: boolean) => void }) {
+  const [free, setFree] = useState(false);
   const [name, setName] = useState(() => localStorage.getItem('liar.name') ?? '');
   const [bots, setBots] = useState(3);
   const [preset, setPreset] = useState<PresetId>('quick');
@@ -171,7 +172,7 @@ function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name:
     e.preventDefault();
     const n = name.trim() || 'You';
     localStorage.setItem('liar.name', n);
-    onStart(n, bots, level, preset);
+    onStart(n, bots, level, preset, free);
   };
   return (
     <main className="panel-screen">
@@ -185,6 +186,10 @@ function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name:
         <div className="opt"><span className="optl">Game mode</span>
           <div className="chips">{PRESETS.map((p) => <button type="button" key={p.id} className={`chip ${preset === p.id ? 'on' : ''}`} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{p.label}</button>)}</div>
           <p className="fine">{presetById(preset).blurb}</p>
+        </div>
+        <div className="opt"><span className="optl">Claims</span>
+          <div className="chips">{[[false, 'rank rises'], [true, 'free claim']].map(([v, t]) => <button type="button" key={String(t)} className={`chip ${free === v ? 'on' : ''}`} aria-pressed={free === v} onClick={() => setFree(v as boolean)}>{t as string}</button>)}</div>
+          <p className="fine">{free ? 'Name any rank you like each turn.' : 'The called rank goes up each turn.'}</p>
         </div>
         <div className="opt"><span className="optl">Opponents</span>
           <div className="chips">{[2, 3, 4].map((n) => <button type="button" key={n} className={`chip ${bots === n ? 'on' : ''}`} aria-pressed={bots === n} onClick={() => setBots(n)}>{n} bots</button>)}</div>
@@ -276,6 +281,7 @@ function Rules({ room, api, isHost }: { room: RoomView; api: Api; isHost: boolea
       <Opt label="Time per player to call LIAR">{[5, 8, 12].map((s) => chip(c.challengeWindowMs === s * 1000, `${s}s`, () => set({ challengeWindowMs: s * 1000 })))}</Opt>
       <Opt label="Turn timer">{[[0, 'off'], [30, '30s'], [45, '45s'], [90, '90s']].map(([s, t]) => chip(c.turnTimerMs === (s as number) * 1000, t as string, () => set({ turnTimerMs: (s as number) * 1000 })))}</Opt>
       <Opt label="Mode">{PRESETS.map((p) => chip(Object.entries(p.config).every(([k, v]) => (c as any)[k] === v), p.label, () => set(p.config)))}</Opt>
+      <Opt label="Claims">{chip(!c.freeClaim, 'rank rises', () => set({ freeClaim: false }))}{chip(c.freeClaim, 'free claim', () => set({ freeClaim: true }))}</Opt>
       <Opt label="After a challenge">{chip(c.afterChallenge === 'nextSeat', 'next seat', () => set({ afterChallenge: 'nextSeat' }))}{chip(c.afterChallenge === 'loserLeads', 'loser leads', () => set({ afterChallenge: 'loserLeads' }))}</Opt>
       <Opt label="Who opens">{chip(c.firstPlayer === 'aceOfSpades', 'Ace of Spades', () => set({ firstPlayer: 'aceOfSpades' }))}{chip(c.firstPlayer === 'random', 'random', () => set({ firstPlayer: 'random' }))}</Opt>
       <Opt label="Win when">{chip(c.winCondition === 'surviveChallenge', 'last play survives', () => set({ winCondition: 'surviveChallenge' }))}{chip(c.winCondition === 'immediate', 'hand empty', () => set({ winCondition: 'immediate' }))}</Opt>
@@ -335,8 +341,15 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   const me = room.you;
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
   const [sel, setSel] = useState<string[]>([]);
+  const [claim, setClaim] = useState<number | null>(null);
   const [toast, setToast] = useState('');
   const myTurn = game.phase === 'turn' && game.turn === me;
+  const free = game.config.freeClaim;
+  const lpEarly = game.lastPlay;
+  const shownRank = game.phase === 'challenge' && lpEarly ? lpEarly.claimRank : game.rank;
+  const defaultClaim = game.hand?.find((c) => c.id === sel[0])?.rank ?? null;
+  const claimRank = free ? (claim ?? defaultClaim) : game.rank;
+  useEffect(() => { setClaim(null); }, [game.seq]);
   const inGame = game.hand !== null;
   const ms = useCountdown(api, game.phase === 'challenge' || (game.phase === 'turn' && room.deadlineIn !== null));
 
@@ -397,7 +410,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key.toLowerCase() === 'l' && game.phase === 'challenge' && inGame && !iAmAccusedEarly && game.challenger === me) { api.challenge(); }
-      else if (e.key === 'Enter' && myTurn && sel.length > 0 && (e.target as HTMLElement)?.tagName !== 'BUTTON') { api.play(sel); }
+      else if (e.key === 'Enter' && myTurn && sel.length > 0 && (free ? claimRank != null : true) && (e.target as HTMLElement)?.tagName !== 'BUTTON') { api.play(sel, claimRank ?? undefined); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -410,7 +423,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   const turnFrac = game.phase === 'turn' && ms != null && game.config.turnTimerMs ? Math.max(0, Math.min(1, ms / game.config.turnTimerMs)) : null;
 
   let status = '';
-  if (game.phase === 'turn') status = myTurn ? `Your turn. Place cards and call them ${rankPlural(game.rank)}.` : `${nameOf(game.turn!)} is choosing cards...`;
+  if (game.phase === 'turn') status = myTurn ? (free ? 'Your turn. Pick 1 to ' + game.config.maxCardsPerPlay + ' cards and say any rank.' : `Your turn. Place cards and call them ${rankPlural(game.rank)}.`) : `${nameOf(game.turn!)} is choosing cards...`;
   else if (game.phase === 'challenge' && lp) status = iAmAccused ? 'Your play is out. Hold your nerve.' : `${nameOf(lp.playerId)} put down ${plural(lp.count, 'card')} and says ${lp.count === 1 ? 'it is a' : 'they are'} ${lp.count === 1 ? RANK_NAMES[lp.claimRank - 1] : rankPlural(lp.claimRank)}.`;
   else if (game.phase === 'reveal') status = 'Cards on the table...';
   if (!inGame) status = 'You are watching. Your seat was released.';
@@ -454,10 +467,10 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
 
       <section className="felt" aria-label="Table">
         <div className="rank-medal" aria-live="polite">
-          <span className="rm-label">{game.phase === 'challenge' ? 'Claimed' : 'Next rank'}</span>
+          <span className="rm-label">{game.phase === 'challenge' ? 'Claimed' : free ? 'Free claim' : 'Next rank'}</span>
           <AnimatePresence mode="popLayout">
-            <m.span key={game.rank} className="rm-rank" initial={reduce ? false : { y: 18, opacity: 0, scale: 0.8 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={reduce ? undefined : { y: -18, opacity: 0 }} transition={{ duration: 0.3 }}>
-              {RANK_LABELS[game.rank - 1]}
+            <m.span key={shownRank} className="rm-rank" initial={reduce ? false : { y: 18, opacity: 0, scale: 0.8 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={reduce ? undefined : { y: -18, opacity: 0 }} transition={{ duration: 0.3 }}>
+              {free && game.phase !== 'challenge' ? '?' : RANK_LABELS[shownRank - 1]}
             </m.span>
           </AnimatePresence>
         </div>
@@ -476,8 +489,13 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
       <section className="actions">
         {inGame && game.phase === 'turn' && (
           <>
-            <button className="btn gold big" disabled={!myTurn || sel.length === 0} onClick={() => act(api.play(sel))}>
-              {myTurn ? (sel.length ? `Place ${plural(sel.length, 'card')} as ${rankPlural(game.rank)}` : 'Select 1 to ' + game.config.maxCardsPerPlay + ' cards') : 'Wait for your turn'}
+            {free && myTurn && (
+              <div className="rankpick" role="group" aria-label="Rank to claim">
+                {RANK_LABELS.map((l, i) => <button key={l} className={`chip ${claimRank === i + 1 ? 'on' : ''}`} aria-pressed={claimRank === i + 1} onClick={() => setClaim(i + 1)}>{l}</button>)}
+              </div>
+            )}
+            <button className="btn gold big" disabled={!myTurn || sel.length === 0 || (free && claimRank == null)} onClick={() => act(api.play(sel, claimRank ?? undefined))}>
+              {myTurn ? (sel.length ? (claimRank != null ? `Place ${plural(sel.length, 'card')} as ${rankPlural(claimRank)}` : 'Pick a rank to claim') : 'Select 1 to ' + game.config.maxCardsPerPlay + ' cards') : 'Wait for your turn'}
             </button>
             {turnFrac != null && <div className="turnbar"><div style={{ transform: `scaleX(${turnFrac})` }} /></div>}
           </>

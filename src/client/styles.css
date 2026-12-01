@@ -359,3 +359,6 @@ html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0
 
 .handoff { justify-content: center; text-align: center; align-items: center; }
 .big-name { font-size: 44px; margin: 0; color: var(--gold-bright); }
+
+.rankpick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.rankpick .chip { min-width: 40px; padding: 8px 6px; }

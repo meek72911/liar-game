@@ -106,7 +106,7 @@ export class OfflineRoom {
   destroy() { this.dead = true; this.clear(); }
 
   // ---- human actions (same shape as the online API) ----
-  play(cardIds: string[]) { return this.act(() => this.game!.play(this.viewer, cardIds, this.game!.seq)); }
+  play(cardIds: string[], claimRank?: number) { return this.act(() => this.game!.play(this.viewer, cardIds, this.game!.seq, claimRank)); }
   challenge() { return this.act(() => this.game!.challenge(this.viewer, this.game!.seq)); }
   pass() { return this.act(() => this.game!.pass(this.viewer, this.game!.seq)); }
   private act(fn: () => { ok: boolean; message?: string; error?: string }) {
@@ -149,7 +149,7 @@ export class OfflineRoom {
         const bot = g.turn;
         this.later(thinkMs(this.o.level, this.rng, this.scale() * this.mind(bot).traits!.think), () => {
           const m = decidePlay(g.view(bot), this.o.level, this.rng, this.mind(bot));
-          if (m.kind === 'play') g.play(bot, m.cardIds, seq);
+          if (m.kind === 'play') g.play(bot, m.cardIds, seq, m.claimRank);
           this.after();
         });
       } else if (g.phase === 'turn' && g.turn === this.viewer && this.config.turnTimerMs > 0) {

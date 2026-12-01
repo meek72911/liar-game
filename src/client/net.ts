@@ -90,7 +90,7 @@ export function useRoom() {
     join: (code: string, name: string) => enter('room:join', { code, name }),
     start: () => call('room:start'),
     setConfig: (config: Partial<RuleConfig>) => call('room:config', { config }),
-    play: (cardIds: string[]) => call('game:play', { cardIds, seq: room!.game!.seq, actionId: uid() }),
+    play: (cardIds: string[], claimRank?: number) => call('game:play', { cardIds, claimRank, seq: room!.game!.seq, actionId: uid() }),
     challenge: () => call('game:challenge', { seq: room!.game!.seq, actionId: uid() }),
     pass: () => call('game:pass', { seq: room!.game!.seq, actionId: uid() }),
     emote: (id: string) => call('room:emote', { id }),
