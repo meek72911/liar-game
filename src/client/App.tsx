@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { useRoom, getServerUrl, isNativeApp, setServerUrl } from './net';
 import { useOffline } from './useOffline';
@@ -29,7 +29,7 @@ export function App() {
   useEffect(() => { const f = () => setSheet('help'); document.addEventListener('liar:help', f); return () => document.removeEventListener('liar:help', f); }, []);
   const meta = useMeta();
   const [toasts, setToasts] = useState<string[]>([]);
-  useEffect(() => { const t = takeToasts(); if (t.length) setToasts(t); }, [meta]);
+  useEffect(() => { const t = takeToasts(); if (t.length) { setToasts(t); sfx('achieve'); } }, [meta]);
   const closeSheet = () => { setSetting('tutorialSeen', true); setSheet(null); };
   const [screen, setScreen] = useState<'landing' | 'join' | 'offline' | 'server'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
@@ -326,6 +326,22 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
   const ms = useCountdown(api, game.phase === 'challenge' || (game.phase === 'turn' && room.deadlineIn !== null));
 
   useEffect(() => { setSel([]); }, [game.seq]);
+  useEffect(() => { sfx('deal'); }, []);
+  const [pickup, setPickup] = useState(false);
+  const lastReveal = useRef(game.reveal);
+  const prevPhase = useRef(game.phase);
+  useEffect(() => {
+    if (game.reveal) lastReveal.current = game.reveal;
+    if (prevPhase.current === 'reveal' && game.phase !== 'reveal' && lastReveal.current?.collectorId === room.you) {
+      setPickup(true); sfx('pickup'); haptic([30, 30, 30]);
+      const t = setTimeout(() => setPickup(false), 900);
+      prevPhase.current = game.phase;
+      return () => clearTimeout(t);
+    }
+    prevPhase.current = game.phase;
+  }, [game.phase]);
+  const secLeft = ms == null ? null : Math.ceil(ms / 1000);
+  useEffect(() => { if (secLeft !== null && secLeft <= 5 && secLeft > 0 && (myTurn || game.phase === 'challenge')) sfx('tick'); }, [secLeft]);
   const [sound, setSoundState] = useState(soundOn());
   useEffect(() => {
     if (game.phase === 'challenge') sfx('place');
@@ -459,7 +475,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
       </section>
 
       {inGame && (
-        <section className="hand" aria-label="Your hand">
+        <section className={`hand ${pickup ? 'pickup' : ''}`} aria-label="Your hand">
           {(() => {
             const sorted = sortHand(game.hand!);
             const two = sorted.length > 7;
@@ -523,6 +539,10 @@ function RevealOverlay({ game, room }: { game: GameView; room: RoomView }) {
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? 'Someone';
   const [flipped, setFlipped] = useState(!!reduce);
   useEffect(() => { if (!reduce) haptic([60, 40, 120]); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => { sfx(r.truthful ? 'safe' : 'caught'); haptic(r.truthful ? 40 : [80, 40, 80]); }, reduce ? 0 : 1300 + 450 * r.cards.length + 500);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (r.challengerId === room.you) bump(r.truthful ? { wrongCalls: 1 } : { catches: 1, xp: 10 });
     else if (r.accusedId === room.you && !r.truthful) bump({ caughtLying: 1 });

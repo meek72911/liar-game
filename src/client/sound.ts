@@ -54,11 +54,18 @@ function noise(dur: number, vol: number, when = 0, lo = 800, hi = 4000) {
   src.start(t);
 }
 
-export type Sfx = 'place' | 'liar' | 'flip' | 'win' | 'lose' | 'turn' | 'tap';
+export type Sfx = 'place' | 'liar' | 'flip' | 'win' | 'lose' | 'turn' | 'tap' | 'select' | 'pickup' | 'deal' | 'tick' | 'achieve' | 'caught' | 'safe';
 export function sfx(name: Sfx) {
   if (!on) return;
   try {
     switch (name) {
+      case 'select': tone(880, 0.04, 'triangle', 0.05, 0, 1100); break;
+      case 'pickup': noise(0.35, 0.22, 0, 600, 2500); noise(0.25, 0.18, 0.12, 700, 2800); tone(140, 0.25, 'sine', 0.1, 0.05, 90); break;
+      case 'deal': for (let i = 0; i < 6; i++) noise(0.05, 0.14, i * 0.07, 2500, 4000); break;
+      case 'tick': tone(1200, 0.03, 'square', 0.04); break;
+      case 'achieve': [784, 988, 1175].forEach((f, i) => tone(f, 0.3, 'sine', 0.09, i * 0.09)); break;
+      case 'caught': tone(196, 0.5, 'sawtooth', 0.09, 0, 98); tone(392, 0.15, 'square', 0.05, 0.05); break;
+      case 'safe': tone(523, 0.12, 'triangle', 0.08); tone(784, 0.25, 'triangle', 0.08, 0.1); break;
       case 'tap': tone(520, 0.05, 'triangle', 0.05); break;
       case 'place': noise(0.09, 0.22, 0, 1200, 3500); tone(160, 0.1, 'triangle', 0.14, 0, 80); break;
       case 'liar': tone(110, 0.5, 'sawtooth', 0.12, 0, 55); tone(220, 0.3, 'square', 0.06, 0.02, 110); noise(0.25, 0.2, 0, 200, 2500); break;

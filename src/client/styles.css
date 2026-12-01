@@ -346,3 +346,7 @@ html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0
 .toasts { position: fixed; z-index: 120; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { background: #000; border: 1px solid var(--gold); border-radius: 999px; padding: 10px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.6); animation: toastin .3s ease-out both; }
 @keyframes toastin { from { opacity: 0; transform: translateY(-10px); } }
+
+.hand.pickup { animation: pickup .8s ease-out; }
+@keyframes pickup { 0% { transform: translateY(-60px) scale(.9); filter: brightness(1.6); } 60% { transform: translateY(6px); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .hand.pickup { animation: none; } }

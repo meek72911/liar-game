@@ -1,3 +1,5 @@
+import { haptic } from './store';
+import { sfx } from './sound';
 import { useEffect, useState } from 'react';
 import { m, useReducedMotion } from 'framer-motion';
 import { Card as C, RANK_LABELS, Suit } from '../shared/types';
@@ -174,7 +176,7 @@ export function HandCard({
       style={{ ['--i' as string]: i, ['--rn' as string]: n, zIndex: selected ? 60 : index }}
       aria-pressed={selected}
       aria-label={`${RANK_LABELS[card.rank - 1]} of ${SUIT_NAME[card.suit]}${selected ? ', selected' : ''}`}
-      onClick={() => { if (!disabled) navigator.vibrate?.(8); onClick(); }}
+      onClick={() => { if (!disabled) { haptic(8); sfx('select'); } onClick(); }}
       disabled={disabled}
       initial={reduce ? false : { y: -260, opacity: 0, scale: 0.7 }}
       animate={{ y: selected ? -26 : 0, opacity: 1, scale: 1 }}
