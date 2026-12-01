@@ -36,6 +36,7 @@ export function useOffline() {
     play: async (ids: string[]) => eng.current?.play(ids) ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     challenge: async () => eng.current?.challenge() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     pass: async () => eng.current?.pass() ?? { ok: false as const, error: 'no-game', message: 'No game.' },
+    emote: async (id: string) => eng.current?.emote(id) ?? { ok: false as const, error: 'no-game', message: 'No game.' },
     rematch: async () => { eng.current?.rematch(); return { ok: true as const }; },
     leave: async () => { setGameCtx({}); eng.current?.destroy(); eng.current = null; setRoom(null); },
   };

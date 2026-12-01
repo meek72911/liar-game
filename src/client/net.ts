@@ -89,6 +89,7 @@ export function useRoom() {
     play: (cardIds: string[]) => call('game:play', { cardIds, seq: room!.game!.seq, actionId: uid() }),
     challenge: () => call('game:challenge', { seq: room!.game!.seq, actionId: uid() }),
     pass: () => call('game:pass', { seq: room!.game!.seq, actionId: uid() }),
+    emote: (id: string) => call('room:emote', { id }),
     rematch: () => call('room:rematch'),
     leave: async () => { await call('room:leave'); save(null); setRoom(null); },
   };

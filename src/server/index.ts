@@ -158,6 +158,7 @@ export function createGameServer(opts: { port?: number; rng?: Rng; staticDir?: s
     };
     handle('room:start', needSeat(({ room, pid }) => room.start(pid)));
     handle('room:config', needSeat(({ room, pid }, p) => room.setConfig(pid, p.config ?? {})));
+    handle('room:emote', needSeat(({ room, pid }, p) => room.emote(pid, p.id)));
     handle('room:rematch', needSeat(({ room, pid }) => room.rematch(pid)));
     handle('room:leave', needSeat(({ room, pid }) => {
       const r = room.leave(pid);

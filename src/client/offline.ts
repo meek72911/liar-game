@@ -2,7 +2,7 @@
 import { Game, Rng } from '../shared/engine';
 import { BotMemory, decideChallenge, decidePlay, Mind, NEUTRAL, PERSONAS, reactMs, thinkMs, Level } from '../shared/bot';
 import { presetById, PresetId } from '../shared/presets';
-import { DEFAULT_RULES, RoomView, RuleConfig, sanitizeRules } from '../shared/types';
+import { EMOTES, DEFAULT_RULES, RoomView, RuleConfig, sanitizeRules } from '../shared/types';
 
 export const BOT_NAMES = ['Vinnie', 'Mona', 'Sal', 'Dolly', 'Rico'];
 export const HUMAN = 'you';
@@ -81,6 +81,15 @@ export class OfflineRoom {
   }
 
   rematch() { this.start(); }
+  emote(id: string) {
+    if (!Object.prototype.hasOwnProperty.call(EMOTES, id)) return { ok: false as const, error: 'bad-request', message: 'Bad request.' };
+    this.say = { from: HUMAN, text: EMOTES[id], n: ++this.sayN };
+    this.o.onChange(this.view());
+    // a bot may answer after a moment
+    const bots = this.ids.filter((x) => this.isBot(x));
+    if (bots.length && this.rng(100) < 45) this.later(1200 + this.rng(1500), () => { this.talk(bots[this.rng(bots.length)], this.rng(2) ? 'wrong' : 'caught', 100); this.o.onChange(this.view()); });
+    return { ok: true as const };
+  }
   destroy() { this.dead = true; this.clear(); }
 
   // ---- human actions (same shape as the online API) ----

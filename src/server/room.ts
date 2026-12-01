@@ -2,7 +2,7 @@ import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'socket.io';
 import { Game, Rng } from '../shared/engine';
 import {
-  MAX_PLAYERS, MIN_PLAYERS, RoomView, RuleConfig, DEFAULT_RULES, sanitizeRules,
+  MAX_PLAYERS, MIN_PLAYERS, RoomView, RuleConfig, DEFAULT_RULES, sanitizeRules, EMOTES,
 } from '../shared/types';
 
 export type Reply = { ok: true; [k: string]: unknown } | { ok: false; error: string; message: string };
@@ -33,6 +33,9 @@ export class Room {
   private timer: NodeJS.Timeout | null = null;
   private deadlineAt: number | null = null;
   private seen = new Map<string, string[]>();
+  private say: { from: string; text: string; n: number } | undefined;
+  private sayN = 0;
+  private lastEmote = new Map<string, number>();
 
   constructor(
     readonly code: string,
@@ -268,6 +271,18 @@ export class Room {
     this.deadlineAt = null;
   }
 
+  emote(playerId: string, id: unknown): Reply {
+    const p = this.find(playerId);
+    if (!p) return err('no-seat', 'Not in this room.');
+    if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(EMOTES, id)) return err('bad-request', 'Bad request.');
+    const now = Date.now();
+    if (now - (this.lastEmote.get(playerId) ?? 0) < 2000) return err('rate-limit', 'Easy there.');
+    this.lastEmote.set(playerId, now);
+    this.say = { from: playerId, text: EMOTES[id], n: ++this.sayN };
+    this.broadcast();
+    return good();
+  }
+
   // ---- views ----------------------------------------------------------------
 
   viewFor(pid: string): RoomView {
@@ -281,6 +296,7 @@ export class Room {
       game: this.game ? this.game.view(pid) : null,
       deadlineIn: this.deadlineAt ? Math.max(0, this.deadlineAt - Date.now()) : null,
       serverNow: Date.now(),
+      say: this.say,
     };
   }
 

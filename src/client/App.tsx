@@ -9,7 +9,7 @@ import { DailyButton, SettingsSheet, SheetId, StatsSheet, StatsStrip, Toasts, Tu
 import { bump, getSettings, haptic, recordGame, setSetting, takeToasts, useMeta } from './store';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
 import {
-  Card, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
+  Card, EMOTES, EMOTE_IDS, GameView, MAX_PLAYERS, MIN_PLAYERS, PlayerPublic, RANK_LABELS, RANK_NAMES, RoomView, RuleConfig, SUIT_SYMBOL,
 } from '../shared/types';
 
 type Api = ReturnType<typeof useRoom>;
@@ -301,6 +301,18 @@ function useCountdown(api: Api, active: boolean) {
   return api.msLeft();
 }
 
+function EmoteBar({ api }: { api: Api }) {
+  const [open, setOpen] = useState(false);
+  const [cool, setCool] = useState(false);
+  const send = (id: string) => { if (cool) return; api.emote(id); setCool(true); setOpen(false); setTimeout(() => setCool(false), 2000); };
+  return (
+    <div className="emotes">
+      <button className="iconbtn talk" aria-expanded={open} aria-label="Say something" onClick={() => setOpen(!open)}>Talk</button>
+      {open && <div className="emote-row" role="menu">{EMOTE_IDS.map((id) => <button key={id} role="menuitem" className="chip" onClick={() => send(id)}>{EMOTES[id]}</button>)}</div>}
+    </div>
+  );
+}
+
 function SayBubble({ room }: { room: RoomView }) {
   const say = room.say;
   const [shown, setShown] = useState<number | null>(null);
@@ -417,6 +429,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
       </header>
 
       <SayBubble room={room} />
+      <EmoteBar api={api} />
       <section className="opps" aria-label="Opponents">
         {opponents.map((id) => {
           const p = room.players.find((x) => x.id === id)!;

@@ -82,6 +82,16 @@ describe('rooms', () => {
     expect(await bad.emit('room:join', { name: '   ', code: cs[0].code })).toMatchObject({ ok: false, error: 'bad-name' });
   });
 
+  it('emotes: preset ids only, shown to everyone, rate limited', async () => {
+    const [a, b, c] = await room(3);
+    expect((await a.emit('room:emote', { id: 'gg' })).ok).toBe(true);
+    await b.waitFor((st) => st.say?.text === 'Good game');
+    expect(c.state!.say?.from).toBe(a.playerId);
+    expect((await a.emit('room:emote', { id: 'nice' })).ok).toBe(false); // too fast
+    expect((await b.emit('room:emote', { id: '<script>' })).ok).toBe(false);
+    expect((await b.emit('room:emote', { id: '__proto__' })).ok).toBe(false);
+  });
+
   it('host only can start; needs 3 players', async () => {
     const two = await room(2, fast);
     expect(await two[0].emit('room:start')).toMatchObject({ ok: false, error: 'too-few' });

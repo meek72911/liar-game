@@ -335,7 +335,7 @@ html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0
 .setrow { display: flex; align-items: center; justify-content: space-between; }
 .landing-tools { display: flex; gap: 10px; width: 100%; } .landing-tools .iconbtn { flex: none; }
 
-.say { position: absolute; z-index: 30; top: 62px; left: 50%; transform: translateX(-50%); max-width: 86%; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.82); border: 1px solid rgba(217,174,82,.6); font-size: 14px; text-align: center; animation: sayin .25s ease-out both; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
+.say { position: absolute; z-index: 30; top: 300px; left: 50%; transform: translateX(-50%); max-width: 86%; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.82); border: 1px solid rgba(217,174,82,.6); font-size: 14px; text-align: center; animation: sayin .25s ease-out both; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
 .say b { color: var(--gold-bright); }
 @keyframes sayin { from { opacity: 0; transform: translate(-50%, -8px); } }
 
@@ -350,3 +350,7 @@ html[data-theme='underworld'] .brand { color: var(--gold-bright); text-shadow: 0
 .hand.pickup { animation: pickup .8s ease-out; }
 @keyframes pickup { 0% { transform: translateY(-60px) scale(.9); filter: brightness(1.6); } 60% { transform: translateY(6px); } 100% { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .hand.pickup { animation: none; } }
+
+.emotes { position: absolute; z-index: 35; right: 22px; top: 188px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.emote-row { display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,.85); padding: 8px; border-radius: 12px; border: 1px solid rgba(217,174,82,.5); }
+.iconbtn.talk { width: auto; padding: 0 12px; font-size: 13px; font-weight: 700; min-height: 36px; height: 36px; }
