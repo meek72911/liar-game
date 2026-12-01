@@ -14,14 +14,15 @@ const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 export function useRoom() {
   const [room, setRoom] = useState<RoomView | null>(null);
-  const [conn, setConn] = useState<'connecting' | 'online' | 'offline'>('connecting');
+  const [conn, setConn] = useState<'idle' | 'online' | 'offline'>('idle');
   const [booting, setBooting] = useState(!!load());
   const [notice, setNotice] = useState<string | null>(null);
   const deadlineAt = useRef<number | null>(null);
   const sock = useRef<Socket | null>(null);
   const [, force] = useState(0);
 
-  useEffect(() => {
+  const connect = useCallback((): Socket => {
+    if (sock.current) return sock.current;
     const s = io({ transports: ['websocket', 'polling'], reconnectionDelayMax: 3000 });
     sock.current = s;
     s.on('connect', () => {
@@ -35,7 +36,7 @@ export function useRoom() {
       } else setBooting(false);
     });
     s.on('disconnect', () => setConn('offline'));
-    s.on('connect_error', () => setConn('offline'));
+    s.on('connect_error', () => { setConn('offline'); setBooting(false); });
     s.on('room:state', (st: RoomView) => {
       deadlineAt.current = st.deadlineIn == null ? null : performance.now() + st.deadlineIn;
       setRoom(st);
@@ -44,17 +45,26 @@ export function useRoom() {
       save(null); setRoom(null);
       setNotice('You opened this game in another tab, so this one was disconnected.');
     });
-    return () => { s.close(); };
+    return s;
   }, []);
+
+  // Only talk to the server when there is a saved seat to restore or the player asks to go online.
+  useEffect(() => {
+    if (load()) connect();
+    return () => { sock.current?.close(); sock.current = null; };
+  }, [connect]);
 
   const call = useCallback(
     (ev: string, payload: object = {}) =>
       new Promise<Reply>((resolve) => {
-        const s = sock.current;
-        if (!s || !s.connected) return resolve({ ok: false, error: 'offline', message: 'You are offline. Reconnecting...' });
-        s.timeout(6000).emit(ev, payload, (e: unknown, r: Reply) => resolve(e ? { ok: false, error: 'timeout', message: 'No answer from the server.' } : r));
+        const s = connect();
+        const send = () => s.timeout(6000).emit(ev, payload, (e: unknown, r: Reply) => resolve(e ? { ok: false, error: 'timeout', message: 'No answer from the server.' } : r));
+        if (s.connected) return send();
+        const t = setTimeout(() => { s.off('connect', go); resolve({ ok: false, error: 'offline', message: 'Cannot reach the server. You can still play offline against bots.' }); }, 6000);
+        const go = () => { clearTimeout(t); send(); };
+        s.once('connect', go);
       }),
-    [],
+    [connect],
   );
 
   const enter = async (ev: 'room:create' | 'room:join', payload: object) => {

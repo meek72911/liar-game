@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { useRoom } from './net';
+import { useOffline } from './useOffline';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
@@ -16,9 +17,12 @@ const rankPlural = (r: number) => (r === 6 ? 'Sixes' : `${RANK_NAMES[r - 1]}s`);
 const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
 export function App() {
-  const api = useRoom();
-  const { room, booting, conn, notice } = api;
-  const [screen, setScreen] = useState<'landing' | 'join'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
+  const online = useRoom();
+  const offline = useOffline();
+  const api = (offline.active ? offline : online) as Api;
+  const { room } = api;
+  const { booting, conn, notice } = online;
+  const [screen, setScreen] = useState<'landing' | 'join' | 'offline'>(() => (new URLSearchParams(location.search).get('join') ? 'join' : 'landing'));
 
   useEffect(() => {
     if (room) history.replaceState(null, '', '/');
@@ -26,7 +30,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen('join')} notice={notice} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen('join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l) => { setScreen('landing'); offline.begin(n, b, l); }} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -36,7 +40,7 @@ export function App() {
     <LazyMotion features={loadMotion} strict>
     <div className="app">
       {body}
-      {conn === 'offline' && !booting && <div className="offline" role="status">Reconnecting...</div>}
+      {conn === 'offline' && !booting && !offline.active && <div className="offline" role="status">Reconnecting...</div>}
     </div>
     </LazyMotion>
   );
@@ -48,7 +52,7 @@ function Splash({ text }: { text: string }) {
 
 // ---- Screen 1: landing ------------------------------------------------------
 
-function Landing({ onPlay, notice }: { onPlay: () => void; notice: string | null }) {
+function Landing({ onPlay, onOffline, notice }: { onPlay: () => void; onOffline: () => void; notice: string | null }) {
   const reduce = useReducedMotion();
   const fan: Card[] = [
     { id: 'AS', rank: 1, suit: 'S' }, { id: 'KH', rank: 13, suit: 'H' }, { id: 'QD', rank: 12, suit: 'D' }, { id: 'JC', rank: 11, suit: 'C' }, { id: '10H', rank: 10, suit: 'H' },
@@ -74,6 +78,7 @@ function Landing({ onPlay, notice }: { onPlay: () => void; notice: string | null
       <p className="tag">The card game where a straight face is the only thing that wins.</p>
       {notice && <p className="notice">{notice}</p>}
       <button className="btn gold big" onClick={onPlay}>Play with friends</button>
+      <button className="btn ghost big" onClick={onOffline}>Play offline vs bots</button>
       <p className="fine">3 to 5 players. No sign-up. Works on phones.</p>
       <details className="howto privacy">
         <summary>Privacy</summary>
@@ -131,6 +136,37 @@ function Enter({ api, onBack }: { api: Api; onBack: () => void }) {
         )}
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn gold big" disabled={busy}>{busy ? 'One moment...' : mode === 'create' ? 'Create private room' : 'Join room'}</button>
+      </form>
+    </main>
+  );
+}
+
+function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal') => void }) {
+  const [name, setName] = useState(() => localStorage.getItem('liar.name') ?? '');
+  const [bots, setBots] = useState(3);
+  const [level, setLevel] = useState<'easy' | 'normal'>('normal');
+  const go = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = name.trim() || 'You';
+    localStorage.setItem('liar.name', n);
+    onStart(n, bots, level);
+  };
+  return (
+    <main className="panel-screen">
+      <button className="link back" onClick={onBack}>{'\u2190'} Back</button>
+      <h2 className="h2">Play offline</h2>
+      <p className="muted">No internet needed. Everything runs on this device.</p>
+      <form onSubmit={go} className="form">
+        <label>Your nickname
+          <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder="e.g. Maya" autoComplete="nickname" />
+        </label>
+        <div className="opt"><span className="optl">Opponents</span>
+          <div className="chips">{[2, 3, 4].map((n) => <button type="button" key={n} className={`chip ${bots === n ? 'on' : ''}`} aria-pressed={bots === n} onClick={() => setBots(n)}>{n} bots</button>)}</div>
+        </div>
+        <div className="opt"><span className="optl">Difficulty</span>
+          <div className="chips">{(['easy', 'normal'] as const).map((l) => <button type="button" key={l} className={`chip ${level === l ? 'on' : ''}`} aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>)}</div>
+        </div>
+        <button className="btn gold big">Deal me in</button>
       </form>
     </main>
   );
@@ -321,7 +357,7 @@ function Table({ api, room, game }: { api: Api; room: RoomView; game: GameView }
         <div className="topright">
           <button className="iconbtn" aria-label="Change table colour and card back" onClick={() => { nextTheme(); sfx('tap'); }}>{'\u25d0'}</button>
           <button className="iconbtn" aria-pressed={sound} aria-label={sound ? 'Sound on. Tap to mute' : 'Sound off. Tap to turn on'} onClick={() => { const v = !sound; setSound(v); setSoundState(v); if (v) sfx('tap'); }}>{sound ? '\u266a' : '\u00d7'}</button>
-          <div className="roomtag">Room {room.code}</div>
+          <div className="roomtag">{room.code === 'OFFLINE' ? 'Offline vs bots' : `Room ${room.code}`}</div>
         </div>
       </header>
 
