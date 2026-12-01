@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../shared/types';
 import type { Level } from '../shared/bot';
+import type { PresetId } from '../shared/presets';
 import { OfflineRoom } from './offline';
 
 /** Same surface as useRoom, but the game runs on this device against computer players. */
@@ -19,9 +20,9 @@ export function useOffline() {
   const ok = async () => ({ ok: true as const });
   return {
     room, active: room !== null,
-    begin: (name: string, bots: number, level: Level) => {
+    begin: (name: string, bots: number, level: Level, preset: PresetId = 'quick') => {
       eng.current?.destroy();
-      eng.current = new OfflineRoom({ name, bots, level, onChange });
+      eng.current = new OfflineRoom({ name, bots, level, preset, onChange });
     },
     msLeft: () => (deadlineAt.current == null ? null : Math.max(0, deadlineAt.current - performance.now())),
     tick: () => force((n) => n + 1),

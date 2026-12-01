@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { useRoom, getServerUrl, isNativeApp, setServerUrl } from './net';
 import { useOffline } from './useOffline';
+import { PRESETS, presetById, PresetId } from '../shared/presets';
 import { setSound, sfx, soundOn } from './sound';
 import { nextTheme } from './theme';
 import { CardBack, CardFace, FlipCard, HandCard, sortHand } from './Card';
@@ -30,7 +31,7 @@ export function App() {
 
   let body;
   if (booting) body = <Splash text="Finding your seat..." />;
-  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l) => { setScreen('landing'); offline.begin(n, b, l); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
+  else if (!room) body = screen === 'landing' ? <Landing onPlay={() => setScreen(isNativeApp() && !getServerUrl() ? 'server' : 'join')} onOffline={() => setScreen('offline')} notice={notice} /> : screen === 'offline' ? <OfflineSetup onBack={() => setScreen('landing')} onStart={(n, b, l, p) => { setScreen('landing'); offline.begin(n, b, l, p); }} /> : screen === 'server' ? <ServerSetup onBack={() => setScreen('landing')} onSave={() => setScreen('join')} /> : <Enter api={api} onBack={() => setScreen('landing')} />;
   else if (room.status === 'lobby') body = <Lobby api={api} room={room} />;
   else if (room.status === 'playing' && room.game) body = <Table api={api} room={room} game={room.game} />;
   else if (room.status === 'finished' && room.game) body = <Finale api={api} room={room} game={room.game} />;
@@ -141,15 +142,16 @@ function Enter({ api, onBack }: { api: Api; onBack: () => void }) {
   );
 }
 
-function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal') => void }) {
+function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name: string, bots: number, level: 'easy' | 'normal', preset: PresetId) => void }) {
   const [name, setName] = useState(() => localStorage.getItem('liar.name') ?? '');
   const [bots, setBots] = useState(3);
+  const [preset, setPreset] = useState<PresetId>('quick');
   const [level, setLevel] = useState<'easy' | 'normal'>('normal');
   const go = (e: React.FormEvent) => {
     e.preventDefault();
     const n = name.trim() || 'You';
     localStorage.setItem('liar.name', n);
-    onStart(n, bots, level);
+    onStart(n, bots, level, preset);
   };
   return (
     <main className="panel-screen">
@@ -160,6 +162,10 @@ function OfflineSetup({ onBack, onStart }: { onBack: () => void; onStart: (name:
         <label>Your nickname
           <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder="e.g. Maya" autoComplete="nickname" />
         </label>
+        <div className="opt"><span className="optl">Game mode</span>
+          <div className="chips">{PRESETS.map((p) => <button type="button" key={p.id} className={`chip ${preset === p.id ? 'on' : ''}`} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{p.label}</button>)}</div>
+          <p className="fine">{presetById(preset).blurb}</p>
+        </div>
         <div className="opt"><span className="optl">Opponents</span>
           <div className="chips">{[2, 3, 4].map((n) => <button type="button" key={n} className={`chip ${bots === n ? 'on' : ''}`} aria-pressed={bots === n} onClick={() => setBots(n)}>{n} bots</button>)}</div>
         </div>
